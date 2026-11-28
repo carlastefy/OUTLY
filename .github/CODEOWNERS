@@ -6,20 +6,20 @@
 /android/ @sdeluca46 @nom252
 
 # Backend Spring Boot
-/backend/ @KeresaeI @d-ionel
+/backend/ @Keresael @d-ionel
 
 # Database
 /backend/src/main/resources/ @Lucilla-star
 
 # Modelli e architettura
-/backend/src/main/java/it/unisa/outly/model/ @KeresaeI
-/docs/models/plantuml/ @KeresaeI
+/backend/src/main/java/it/unisa/outly/model/ @Keresael
+/docs/models/plantuml/ @Keresael
 
 # Documentazione
-/docs/rad/ @sdeluca46 @nom252 @Lucilla-star @KeresaeI @d-ionel
-/docs/sdd/ @sdeluca46 @nom252 @Lucilla-star @KeresaeI @d-ionel
-/docs/models/ @sdeluca46 @nom252 @Lucilla-star @KeresaeI @d-ionel
-/docs/tests/ @sdeluca46 @nom252 @Lucilla-star @KeresaeI @d-ionel
+/docs/rad/ @sdeluca46 @nom252 @Lucilla-star @Keresael @d-ionel
+/docs/sdd/ @sdeluca46 @nom252 @Lucilla-star @Keresael @d-ionel
+/docs/models/ @sdeluca46 @nom252 @Lucilla-star @Keresael @d-ionel
+/docs/tests/ @sdeluca46 @nom252 @Lucilla-star @Keresael @d-ionel
 
 # Protezione configurazione agenti e pipeline
 /AGENTS.md @carlastefy @mykychan
