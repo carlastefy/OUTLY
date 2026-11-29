@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<checkstyle version="10.21.1">
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\ActivityDetail.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\ActivitySearchRequest.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\ActivitySearchResult.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\ActivitySummary.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\ErrorResponse.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\LoginRequest.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\LoginResponse.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\ProfileUpdateRequest.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\RegistrationRequest.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\ReservationParticipantsResponse.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\ReservationResponse.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\dto\UserProfile.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\MainActivity.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\network\ApiClient.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\network\ApiService.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\network\SessionCookieJar.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\repository\ActivityRepository.java">
+</file>
+<file name="C:\Users\nomoa\AndroidStudioProjects\OUTLY1\android\app\src\main\java\it\unisa\outly\repository\AuthRepository.java">
+</file>
+</checkstyle>

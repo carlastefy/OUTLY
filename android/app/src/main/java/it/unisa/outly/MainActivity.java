@@ -1954,8 +1954,10 @@ extends Activity {
                 visible++;
             }
         }
-        if (visible == 0) body.addView((View)this.text("Non ci sono richieste in sospeso.",
-            14, MUTED, false), (ViewGroup.LayoutParams)this.lp(-1, 48));
+        if (visible == 0) {
+            body.addView((View)this.text("Non ci sono richieste in sospeso.",
+                14, MUTED, false), (ViewGroup.LayoutParams)this.lp(-1, 48));
+        }
         return this.scroll(body, 22);
     }
 
@@ -1971,8 +1973,10 @@ extends Activity {
                 visible++;
             }
         }
-        if (visible == 0) body.addView((View)this.text("Non ci sono segnalazioni in sospeso.",
-            14, MUTED, false), (ViewGroup.LayoutParams)this.lp(-1, 48));
+        if (visible == 0) {
+            body.addView((View)this.text("Non ci sono segnalazioni in sospeso.",
+                14, MUTED, false), (ViewGroup.LayoutParams)this.lp(-1, 48));
+        }
         return this.scroll(body, 22);
     }
 
