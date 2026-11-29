@@ -4,7 +4,6 @@ import it.unisa.outly.application.Attori;
 import it.unisa.outly.application.CodiceErrore;
 import it.unisa.outly.application.ContestoOperazione;
 import it.unisa.outly.application.EccezioneApplicativa;
-import it.unisa.outly.application.TipoEntita;
 import it.unisa.outly.model.Cliente;
 import it.unisa.outly.model.DatiEsercizio;
 import it.unisa.outly.model.DecisioneAmministrativa;
@@ -45,9 +44,10 @@ public final class GestioneUtenteFacade {
         if (cliente instanceof Organizzatore || c.richiesteOrganizzatore().stream().anyMatch(r ->
                 r.getIdCliente().equals(idUtente) && r.getStato() == StatoRichiestaOrganizzatore.IN_ATTESA_DI_VERIFICA)) { throw new EccezioneApplicativa(CodiceErrore.CONFLITTO); }
         c.cataloghi().valida(Vincoli.richiesto(dati));
-        Long id = c.nuovoId(TipoEntita.RICHIESTA_ORGANIZZATORE);
+        RichiestaOrganizzatore richiesta = c.creazioni()
+                .creaRichiestaOrganizzatore(idUtente, dati, c.adesso());
+        Long id = richiesta.getIdRichiestaOrganizzatore();
         if (c.richiesteOrganizzatore().stream().anyMatch(r -> r.getIdRichiestaOrganizzatore().equals(id))) { throw new EccezioneApplicativa(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE); }
-        RichiestaOrganizzatore richiesta = new RichiestaOrganizzatore(id, idUtente, dati, c.adesso());
         c.richiesteOrganizzatore().add(richiesta);
         return esito(richiesta);
     }

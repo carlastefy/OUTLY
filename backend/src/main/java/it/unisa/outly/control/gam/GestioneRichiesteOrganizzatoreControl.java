@@ -5,7 +5,6 @@ import it.unisa.outly.application.CodiceErrore;
 import it.unisa.outly.application.Collegamenti;
 import it.unisa.outly.application.ContestoOperazione;
 import it.unisa.outly.application.EccezioneApplicativa;
-import it.unisa.outly.application.TipoEntita;
 import it.unisa.outly.model.Amministratore;
 import it.unisa.outly.model.Cliente;
 import it.unisa.outly.model.DatiEsercizio;
@@ -52,15 +51,15 @@ public final class GestioneRichiesteOrganizzatoreControl {
         DatiEsercizio dati = richiesta.getDatiEsercizio()
                 .orElseThrow(() -> new EccezioneApplicativa(CodiceErrore.CONFLITTO));
         contesto.cataloghi().valida(dati);
-        Long idAbilitazione = contesto.nuovoId(TipoEntita.ABILITAZIONE);
+        richiesta.approva(esito);
+        Organizzatore promosso = contesto.creazioni().creaOrganizzatore(cliente, richiesta);
+        Long idAbilitazione = promosso.getIdAbilitazione();
         if (contesto.utenti().stream().filter(Organizzatore.class::isInstance)
                 .map(Organizzatore.class::cast)
                 .anyMatch(o -> o.getIdAbilitazione().equals(idAbilitazione))) {
             throw new EccezioneApplicativa(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE);
         }
-        Organizzatore promosso = Organizzatore.daCliente(cliente, idAbilitazione, dati);
         Collegamenti.sostituisciCliente(contesto, cliente, promosso);
-        richiesta.approva(esito);
         return richiesta;
     }
 }

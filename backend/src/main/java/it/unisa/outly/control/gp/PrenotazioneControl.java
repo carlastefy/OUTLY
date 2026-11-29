@@ -5,7 +5,6 @@ import it.unisa.outly.application.CicloVita;
 import it.unisa.outly.application.CodiceErrore;
 import it.unisa.outly.application.ContestoOperazione;
 import it.unisa.outly.application.EccezioneApplicativa;
-import it.unisa.outly.application.TipoEntita;
 import it.unisa.outly.model.Attivita;
 import it.unisa.outly.model.Cliente;
 import it.unisa.outly.model.GruppoTemporaneo;
@@ -45,19 +44,20 @@ public final class PrenotazioneControl {
         Prenotazione prenotazione = precedente.orElse(null);
         boolean nuova = prenotazione == null;
         if (nuova) {
-            Long id = contesto.nuovoId(TipoEntita.PRENOTAZIONE);
+            prenotazione = contesto.creazioni()
+                    .creaPrenotazione(cliente.getIdUtente(), idAttivita, contesto.adesso());
+            Long id = prenotazione.getIdPrenotazione();
             if (contesto.prenotazioni().stream().anyMatch(p -> p.getIdPrenotazione().equals(id))) {
                 throw errore(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE);
             }
-            prenotazione = new Prenotazione(id, cliente.getIdUtente(), idAttivita, contesto.adesso());
         }
         GruppoTemporaneo destinazione = gruppo.orElse(null);
         if (destinazione == null) {
-            Long id = contesto.nuovoId(TipoEntita.GRUPPO_TEMPORANEO);
+            destinazione = contesto.creazioni().creaGruppoTemporaneo(idAttivita);
+            Long id = destinazione.getIdGruppoTemporaneo();
             if (contesto.gruppi().stream().anyMatch(g -> g.getIdGruppoTemporaneo().equals(id))) {
                 throw errore(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE);
             }
-            destinazione = new GruppoTemporaneo(id, idAttivita);
         }
         if (nuova) {
             contesto.prenotazioni().add(prenotazione);

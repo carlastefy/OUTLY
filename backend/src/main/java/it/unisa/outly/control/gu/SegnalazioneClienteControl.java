@@ -4,7 +4,6 @@ import it.unisa.outly.application.Attori;
 import it.unisa.outly.application.CodiceErrore;
 import it.unisa.outly.application.ContestoOperazione;
 import it.unisa.outly.application.EccezioneApplicativa;
-import it.unisa.outly.application.TipoEntita;
 import it.unisa.outly.model.Cliente;
 import it.unisa.outly.model.Segnalazione;
 import it.unisa.outly.model.StatoPrenotazione;
@@ -24,9 +23,10 @@ public final class SegnalazioneClienteControl {
                 .orElseThrow(() -> new EccezioneApplicativa(CodiceErrore.NON_TROVATO));
         if (!(destinatario instanceof Cliente)) { throw new EccezioneApplicativa(CodiceErrore.VIETATO); }
         if (!partecipa(c, segnalante.getIdUtente(), idAttivita) || !partecipa(c, idSegnalato, idAttivita)) { throw new EccezioneApplicativa(CodiceErrore.VIETATO); }
-        Long id = c.nuovoId(TipoEntita.SEGNALAZIONE);
-        if (c.segnalazioni().stream().anyMatch(s -> s.getIdSegnalazione().equals(id))) { throw new EccezioneApplicativa(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE); }
-        Segnalazione s = new Segnalazione(id, idUtente, idSegnalato, idAttivita, descrizione, c.adesso());
+        Segnalazione s = c.creazioni()
+                .creaSegnalazione(idUtente, idSegnalato, idAttivita, descrizione, c.adesso());
+        Long id = s.getIdSegnalazione();
+        if (c.segnalazioni().stream().anyMatch(esistente -> esistente.getIdSegnalazione().equals(id))) { throw new EccezioneApplicativa(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE); }
         c.segnalazioni().add(s);
         return new EsitoSegnalazione(id, s.getStato(), s.getDataOraSegnalazione());
     }
