@@ -9,7 +9,6 @@ import it.unisa.outly.application.Collegamenti;
 import it.unisa.outly.application.ContestoOperazione;
 import it.unisa.outly.application.EccezioneApplicativa;
 import it.unisa.outly.application.SintesiAttivita;
-import it.unisa.outly.application.TipoEntita;
 import it.unisa.outly.model.Attivita;
 import it.unisa.outly.model.DatiAttivita;
 import it.unisa.outly.model.Organizzatore;
@@ -23,7 +22,8 @@ public final class GestioneAttivitaControl {
         if (!dati.data().atTime(dati.ora()).isAfter(c.adesso())) {
             throw errore(CodiceErrore.DATI_NON_VALIDI);
         }
-        Long id = c.nuovoId(TipoEntita.ATTIVITA);
+        Attivita nuova = c.creazioni().creaAttivita(autore.getIdUtente(), dati);
+        Long id = nuova.getIdAttivita();
         if (c.attivitaPresente(id).isPresent()
                 || c.sintesiAttivita().stream().anyMatch(s -> s.idAttivita().equals(id))
                 || c.prenotazioni().stream().anyMatch(p -> p.getIdAttivita().equals(id))
@@ -31,7 +31,6 @@ public final class GestioneAttivitaControl {
                 || c.segnalazioni().stream().anyMatch(s -> s.getIdAttivita().equals(id))) {
             throw errore(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE);
         }
-        Attivita nuova = new Attivita(id, autore.getIdUtente(), dati);
         c.attivita().add(nuova);
         aggiornaSintesi(c, nuova);
         return Dettaglio.da(nuova, c, idAttore);

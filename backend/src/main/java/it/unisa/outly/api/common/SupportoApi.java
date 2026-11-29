@@ -8,17 +8,11 @@ import it.unisa.outly.model.Amministratore;
 import it.unisa.outly.model.Cliente;
 import it.unisa.outly.model.Organizzatore;
 import it.unisa.outly.model.UtenteRegistrato;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
 public final class SupportoApi {
-    public static final String ATTRIBUTO_CONTESTO = "outly.contesto";
     public static final String ATTRIBUTO_ID_UTENTE = "outly.idUtente";
     private SupportoApi() { }
-    public static ContestoOperazione contesto(HttpServletRequest richiesta) {
-        if (richiesta.getAttribute(ATTRIBUTO_CONTESTO) instanceof ContestoOperazione c) { return c; }
-        throw new EccezioneApplicativa(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE);
-    }
     public static Long idUtente(HttpSession sessione) {
         if (sessione != null && sessione.getAttribute(ATTRIBUTO_ID_UTENTE) instanceof Long id && id > 0) { return id; }
         throw new EccezioneApplicativa(CodiceErrore.NON_AUTENTICATO);

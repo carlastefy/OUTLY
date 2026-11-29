@@ -7,7 +7,6 @@ import it.unisa.outly.application.Collegamenti;
 import it.unisa.outly.application.ContestoOperazione;
 import it.unisa.outly.application.EccezioneApplicativa;
 import it.unisa.outly.application.PasswordService;
-import it.unisa.outly.application.TipoEntita;
 import it.unisa.outly.model.Amministratore;
 import it.unisa.outly.model.Attivita;
 import it.unisa.outly.model.Cliente;
@@ -35,9 +34,8 @@ public final class GestioneProfiloControl {
             emailLibera(c, dati.email(), null);
             DatiProfilo profilo = new DatiProfilo(dati.nome(), dati.cognome(), dati.email(),
                     passwordService.codifica(password), dati.telefono());
-            Long id = c.nuovoId(TipoEntita.UTENTE);
-            if (c.profilo(id).isPresent()) { throw errore(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE); }
-            Cliente cliente = new Cliente(id, profilo);
+            Cliente cliente = c.creazioni().creaCliente(profilo);
+            if (c.profilo(cliente.getIdUtente()).isPresent()) { throw errore(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE); }
             c.utenti().add(cliente);
             return vista(cliente);
         } finally { if (password != null) { Arrays.fill(password, '\0'); } }
