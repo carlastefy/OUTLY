@@ -118,7 +118,8 @@ public final class CreazioneEntitaJdbc implements CreazioneEntita {
             throw new IllegalStateException("Transazione Spring JDBC scrivibile richiesta sul DataSource del DAO");
         }
         jdbc.execute((ConnectionCallback<Void>) connection -> {
-            if (!DataSourceUtils.isConnectionTransactional(connection, source) || connection.getAutoCommit()) {
+            if (!DataSourceUtils.isConnectionTransactional(DataSourceUtils.getTargetConnection(connection), source)
+                    || connection.getAutoCommit()) {
                 throw new IllegalStateException("Connessione JDBC non inclusa nella transazione del chiamante");
             }
             return null;
