@@ -1,0 +1,8 @@
+# Local Android build outputs and Gradle cache
+/.gradle/
+/build/
+/app/build/
+
+# Local Android Studio metadata and SDK location
+/.idea/
+/local.properties
