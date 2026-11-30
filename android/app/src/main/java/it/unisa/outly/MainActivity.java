@@ -135,6 +135,10 @@ extends Activity {
     private TextView bookingAction;
     private boolean bookingInProgress;
     private final List<BookingEntry> userBookings = new ArrayList<>();
+    private String errorCode = "500";
+    private String errorTitle = "Qualcosa è andato storto";
+    private String errorMessage = "Non siamo riusciti a completare la richiesta.";
+    private Runnable errorRetryAction;
 
     private static final class BookingEntry {
         private final ActivitySummary activity;
@@ -769,6 +773,14 @@ extends Activity {
         this.openApp(screen, true);
     }
 
+    private void showErrorPage(String code, String title, String message, Runnable retryAction) {
+        this.errorCode = code;
+        this.errorTitle = title;
+        this.errorMessage = message;
+        this.errorRetryAction = retryAction;
+        this.openApp("error-" + code, true);
+    }
+
     private void showContent(String screen) {
         this.currentScreen = screen;
         if (this.contentFrame == null) {
@@ -794,10 +806,42 @@ extends Activity {
             case "admin-reports" -> this.adminReportsPage();
             case "admin-request-detail" -> this.adminRequestDetailPage();
             case "admin-report-detail" -> this.adminReportDetailPage();
-            default -> this.homePage();
+            case "error-404" -> this.errorPage();
+            case "error-500" -> this.errorPage();
+            default -> {
+                this.errorCode = "404";
+                this.errorTitle = "Pagina non trovata";
+                this.errorMessage = "La pagina che stai cercando non esiste o non è più disponibile.";
+                this.errorRetryAction = null;
+                yield this.errorPage();
+            }
         }, (ViewGroup.LayoutParams)new FrameLayout.LayoutParams(-1, -1));
-        this.bottomNavigation.setVisibility(0);
+        this.bottomNavigation.setVisibility(
+                screen.startsWith("error-") ? View.GONE : View.VISIBLE);
         this.updateBottomNavigation();
+    }
+
+    private View errorPage() {
+        View page = LayoutInflater.from(this).inflate(R.layout.screen_error, null, false);
+        TextView code = page.findViewById(R.id.errorCode);
+        TextView title = page.findViewById(R.id.errorTitle);
+        TextView message = page.findViewById(R.id.errorMessage);
+        TextView retry = page.findViewById(R.id.errorRetryButton);
+        TextView home = page.findViewById(R.id.errorHomeButton);
+
+        code.setText(this.errorCode);
+        title.setText(this.errorTitle);
+        message.setText(this.errorMessage);
+        retry.setText("RIPROVA");
+        retry.setOnClickListener(view -> {
+            if (this.errorRetryAction != null) {
+                this.errorRetryAction.run();
+            } else {
+                this.openApp("home", false);
+            }
+        });
+        home.setOnClickListener(view -> this.openApp("home", false));
+        return page;
     }
 
     private View homePage() {
@@ -847,7 +891,8 @@ extends Activity {
                 for (LinearLayout card : activityCards) {
                     setActivityCard(card, null, message);
                 }
-                Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                showErrorPage("500", "Connessione non disponibile",
+                        message, () -> openApp("home", false));
             }
         });
         return home;
@@ -1057,8 +1102,8 @@ extends Activity {
                 if (!currentScreen.equals("results")) {
                     return;
                 }
-                status.setText(message);
-                Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                showErrorPage("500", "Ricerca non riuscita",
+                        message, () -> openApp("results", false));
             }
         });
         return this.scroll(body, 24);
