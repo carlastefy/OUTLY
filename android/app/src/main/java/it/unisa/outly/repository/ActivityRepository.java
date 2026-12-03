@@ -59,8 +59,12 @@ public final class ActivityRepository {
     private final Gson gson = new Gson();
 
     public ActivityRepository(Context context) {
-        apiService = ApiClient.getApiService(context);
-        cookieJar = ApiClient.getCookieJar(context);
+        this(ApiClient.getApiService(context), ApiClient.getCookieJar(context));
+    }
+
+    ActivityRepository(ApiService apiService, SessionCookieJar cookieJar) {
+        this.apiService = apiService;
+        this.cookieJar = cookieJar;
     }
 
     public void getActivities(ResultCallback callback) {
