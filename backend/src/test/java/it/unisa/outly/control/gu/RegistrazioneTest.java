@@ -1,8 +1,10 @@
 package it.unisa.outly.control.gu;
 
 import it.unisa.outly.application.Cataloghi;
+import it.unisa.outly.application.CodiceErrore;
 import it.unisa.outly.application.ContestoOperazione;
 import it.unisa.outly.application.CreazioneEntita;
+import it.unisa.outly.application.EccezioneApplicativa;
 import it.unisa.outly.control.gu.DatiGu.Profilo;
 import it.unisa.outly.control.gu.DatiGu.Registrazione;
 import it.unisa.outly.model.Cliente;
@@ -90,9 +92,10 @@ class RegistrazioneTest {
         Registrazione dati = new Registrazione(
                 "Mario", "Rossi", EMAIL, "Password1!".toCharArray(), "123-456-7890");
 
-        assertThrows(RuntimeException.class,
+        EccezioneApplicativa errore = assertThrows(EccezioneApplicativa.class,
                 () -> control.registra(contesto(new ArrayList<>(), creazioni), dati));
 
+        assertEquals(CodiceErrore.DATI_NON_VALIDI, errore.getCodice());
         verify(creazioni, never()).creaCliente(any(DatiProfilo.class));
     }
 
