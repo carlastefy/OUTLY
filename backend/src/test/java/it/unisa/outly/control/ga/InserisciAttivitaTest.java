@@ -16,7 +16,7 @@ import it.unisa.outly.model.Livello;
 import it.unisa.outly.model.Luogo;
 import it.unisa.outly.model.Organizzatore;
 import it.unisa.outly.model.PreferenzeCliente;
-
+import java.util.ArrayList;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -28,7 +28,9 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -295,32 +297,34 @@ class InserisciAttivitaTest {
 
     private ContestoOperazione context(CreazioneEntita creator) {
 
-        return new ContestoOperazione(
-                List.of(
-                        organizer(O1, "OwnerOne"),
-                        organizer(O2, "OwnerTwo"),
-                        new Cliente(C1, profile("Mario"))
-                ),
-                List.of(
-                        new Attivita(A1, O1, validData())
-                ),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(new GruppoTemporaneo(201L, A1)),
-                creator,
-                NOW,
-                new Cataloghi(
-                        Set.of("Workshop"),
-                        Set.of("SA"),
-                        Set.of(),
-                        Set.of(),
-                        Set.of("Workshop")
-                ),
-                List.of(),
-                id -> Optional.empty()
-        );
-    }
+    return new ContestoOperazione(
+            new java.util.ArrayList<>(List.of(
+                    organizer(O1, "OwnerOne"),
+                    organizer(O2, "OwnerTwo"),
+                    new Cliente(C1, profile("Mario"))
+            )),
+            new java.util.ArrayList<>(List.of(
+                    new Attivita(A1, O1, validData())
+            )),
+            new java.util.ArrayList<>(),
+            new java.util.ArrayList<>(),
+            new java.util.ArrayList<>(),
+            new java.util.ArrayList<>(List.of(
+                    new GruppoTemporaneo(201L, A1)
+            )),
+            creator,
+            NOW,
+            new Cataloghi(
+                    Set.of("Workshop"),
+                    Set.of("SA"),
+                    Set.of(),
+                    Set.of(),
+                    Set.of("Workshop")
+            ),
+            new java.util.ArrayList<>(),
+            id -> Optional.empty()
+    );
+}
 
     private Organizzatore organizer(Long id, String name) {
 
