@@ -24,12 +24,16 @@ import it.unisa.outly.control.gu.DatiGu.Profilo;
 import it.unisa.outly.control.gu.DatiGu.Registrazione;
 
 public final class GestioneProfiloControl {
+    private static final String FORMATO_TELEFONO = "^(?:[0-9]{10}|[0-9]{3} [0-9]{3} [0-9]{4})$";
     private final PasswordService passwordService = new PasswordService();
 
     public Profilo registra(ContestoOperazione c, Registrazione dati) {
         char[] password = dati == null ? null : dati.password();
         try {
             Vincoli.richiesto(dati);
+            if (dati.telefono() == null || !dati.telefono().matches(FORMATO_TELEFONO)) {
+                throw errore(CodiceErrore.DATI_NON_VALIDI);
+            }
             passwordService.validaNuova(password);
             emailLibera(c, dati.email(), null);
             DatiProfilo profilo = new DatiProfilo(dati.nome(), dati.cognome(), dati.email(),
