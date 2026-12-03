@@ -16,7 +16,7 @@ import it.unisa.outly.model.Livello;
 import it.unisa.outly.model.Luogo;
 import it.unisa.outly.model.Organizzatore;
 import it.unisa.outly.model.PreferenzeCliente;
-import java.util.ArrayList;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
