@@ -29,7 +29,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import java.util.ArrayList;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
 class ModificaAttivitaTest {
@@ -269,8 +273,9 @@ class ModificaAttivitaTest {
                         Set.of(),
                         Set.of("Workshop")
                 ),
-                List.of(),
-                id -> Optional.empty()
+               new ArrayList<>(),
+
+id -> Optional.empty()
         );
     }
 
