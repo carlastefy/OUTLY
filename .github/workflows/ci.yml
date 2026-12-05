@@ -27,4 +27,4 @@ jobs:
         working-directory: ./android
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest
+          ./gradlew checkstyle testDebugUnitTest
