@@ -1,5 +1,5 @@
 @startuml
-' Generated from source/pages/19-class-diagram.xml
+' Generated from source/19-class-diagram.xml
 skinparam shadowing false
 skinparam classAttributeIconSize 0
 skinparam componentStyle uml2
@@ -63,9 +63,10 @@ class "GruppoTemporaneo" as n8 {
   {field} IdGruppoTemporaneo {id}
 }
 abstract class "UtenteRegistrato" as n9 {
+  {field} IdUtente {id}
   {field} Nome
   {field} Cognome
-  {field} E-mail {id}
+  {field} E-mail
   {field} Password
   {field} Numero telefono
 }
