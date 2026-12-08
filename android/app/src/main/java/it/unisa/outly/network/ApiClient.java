@@ -7,8 +7,8 @@ import retrofit2.converter.gson.GsonConverterFactory;
 import okhttp3.OkHttpClient;
 
 public final class ApiClient {
-    // TODO: Configure this URL for the target backend; keep the local emulator URL for development.
-    public static final String BASE_URL = "http://10.0.2.2:8080/";
+    // Default: emulator host bridge. Use the documented Gradle override with ADB reverse.
+    public static final String BASE_URL = it.unisa.outly.BuildConfig.OUTLY_BASE_URL;
 
     private static ApiService apiService;
     private static SessionCookieJar cookieJar;
