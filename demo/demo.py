@@ -113,7 +113,7 @@ def database(action):
                 target.write_bytes(archive.read(entry))
     classpath = os.pathsep.join(str(STATE / p) for p in ('connector.jar', 'classes'))
     subprocess.run([java(), '--class-path', classpath, str(ROOT / 'demo/Database.java'), action, str(STATE),
-                    str(ROOT / 'demo/schema.sql')], check=True)
+                    str(ROOT / 'backend/src/main/resources/db/schema.sql')], check=True)
 
 
 def start():
@@ -175,7 +175,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['init', 'start', 'seed', 'stop', 'status', 'reverse'])
     parser.add_argument('--serial', help='Explicit emulator serial (never uses an attached phone by default)')
+    parser.add_argument('--upgrade-fixtures', action='store_true',
+                        help='With seed only: explicitly upgrade the exact legacy synthetic fixture after backing up locally')
     args = parser.parse_args()
+    if args.upgrade_fixtures and args.action != 'seed':
+        parser.error('--upgrade-fixtures is allowed only with seed')
     if args.action == 'status':
         print({'mysql_3307': listening(3307), 'backend_8080': listening(8080)})
     elif args.action == 'reverse':
@@ -197,7 +201,7 @@ def main():
             if not (STATE / 'initialized').exists():
                 raise RuntimeError('Run init first.')
             start_mysql()
-            database('seed')
+            database('seed-upgrade' if args.upgrade_fixtures else 'seed')
         else:
             start()
 

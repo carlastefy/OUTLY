@@ -56,13 +56,19 @@ class Database {
                 System.out.println("Native local schema ready: 12 tables; application DML account configured.");
                 return;
             }
-            if (!action.equals("seed")) { throw new IllegalArgumentException("Unknown action"); }
+            if (!action.equals("seed") && !action.equals("seed-upgrade")) { throw new IllegalArgumentException("Unknown action"); }
             sql.execute("USE outly_demo");
             db.setAutoCommit(false);
             try {
                 try (ResultSet rs = sql.executeQuery("SELECT COUNT(*) FROM utenteregistrato WHERE email='cliente.demo@example.invalid'")) {
                     rs.next();
-                    if (rs.getInt(1) > 0) { System.out.println("Synthetic demo already seeded; existing data unchanged."); return; }
+                    if (rs.getInt(1) > 0) {
+                        if (action.equals("seed-upgrade")) {
+                            upgradeFixtures(db);
+                            db.commit();
+                        } else { System.out.println("Synthetic demo already seeded; existing data unchanged."); }
+                        return;
+                    }
                 }
                 PasswordService service = new PasswordService();
                 String hash = service.codifica("OutlyDemo1!".toCharArray());
@@ -78,8 +84,9 @@ class Database {
                 update(db, "INSERT INTO richiestaorganizzatore(id_richiesta_organizzatore,id_cliente,nome_esercizio,tipologia_esercizio,indirizzo,partita_iva,descrizione_esercizio,documento,stato,id_amministratore,motivazione_decisione,data_ora_decisione) VALUES(900001,900002,'Laboratorio Demo','Cultura','Via Demo 10','DEMO0000000','Synthetic local demo only','demo-local','APPROVATA',900003,'Synthetic local demo',CURRENT_TIMESTAMP)");
                 update(db, "INSERT INTO organizzatore(id_utente,partita_iva,nome_esercizio,tipologia_esercizio,indirizzo_esercizio,descrizione_esercizio,documento_gestione_esercizio,id_richiesta_organizzatore) VALUES(900002,'DEMO0000000','Laboratorio Demo','Cultura','Via Demo 10','Synthetic local demo only','demo-local',900001)");
                 update(db, "INSERT INTO identitaattivita(id_attivita) VALUES(900001)");
-                update(db, "INSERT INTO attivita(id_attivita,id_organizzatore,titolo,foto,descrizione,data,ora,indirizzo,citta,provincia,costo,durata,preferenze_socialita,tipologia_attivita,difficolta_tecnica,difficolta_fisica,numero_massimo_partecipanti) VALUES(900001,900002,'Laboratorio creativo demo','demo-local','Attivita sintetica per la dimostrazione locale',?,'15:00:00','Via Demo 10','Salerno','SA',20,90,'MEDIA','Cultura','NESSUNA','NESSUNA',10)", LocalDate.now().plusDays(7));
+                update(db, "INSERT INTO attivita(id_attivita,id_organizzatore,titolo,foto,descrizione,data,ora,indirizzo,citta,provincia,costo,durata,preferenze_socialita,tipologia_attivita,difficolta_tecnica,difficolta_fisica,numero_massimo_partecipanti,caratteristiche_accessibilita) VALUES(900001,900002,'Laboratorio teatrale demo','demo-local','Laboratorio teatrale sintetico per la dimostrazione locale',?,'15:00:00','Via Demo 10','Salerno','SA',20,90,'MEDIA','Arte','NESSUNA','NESSUNA',10,JSON_ARRAY('Sedia a rotelle'))", LocalDate.now().plusDays(7));
                 update(db, "INSERT INTO gruppotemporaneo(id_attivita,stato) VALUES(900001,'APERTO')");
+                addReviewFixtures(db, hash);
                 db.commit();
                 System.out.println("Seeded synthetic local demo: cliente.demo@example.invalid / OutlyDemo1! (public demo credentials, not a secret).");
             } catch (Exception failure) { db.rollback(); throw failure; }
@@ -89,6 +96,47 @@ class Database {
             System.exit(1);
         }
     }
+    static void upgradeFixtures(Connection db) throws Exception {
+        try (Statement query = db.createStatement(); ResultSet rs = query.executeQuery(
+                "SELECT titolo,descrizione FROM attivita WHERE id_attivita=900001")) {
+            if (rs.next() && "Laboratorio teatrale demo".equals(rs.getString(1))
+                    && "Laboratorio teatrale sintetico per la dimostrazione locale".equals(rs.getString(2))) {
+                System.out.println("Review fixtures already present; existing data unchanged.");
+                return;
+            }
+        }
+        // Upgrade only the original, exact synthetic fixture, never an edited/user-created activity.
+        try (Statement query = db.createStatement(); ResultSet rs = query.executeQuery(
+                "SELECT COUNT(*) FROM attivita WHERE id_attivita=900001 AND id_organizzatore=900002 AND titolo='Laboratorio creativo demo' AND foto='demo-local' AND descrizione='Attivita sintetica per la dimostrazione locale' AND ora='15:00:00' AND indirizzo='Via Demo 10' AND citta='Salerno' AND provincia='SA' AND costo=20 AND durata=90 AND preferenze_socialita='MEDIA' AND tipologia_attivita='Cultura' AND difficolta_tecnica='NESSUNA' AND difficolta_fisica='NESSUNA' AND numero_massimo_partecipanti=10 AND JSON_LENGTH(caratteristiche_accessibilita)=0 AND stato='PUBBLICATA'")) {
+            rs.next();
+            if (rs.getInt(1) != 1) { throw new IllegalStateException("Legacy fixture mismatch; no data changed. Review manually."); }
+        }
+        try (Statement query = db.createStatement(); ResultSet rs = query.executeQuery(
+                "SELECT COUNT(*) FROM utenteregistrato WHERE (id_utente=900001 AND email='cliente.demo@example.invalid' AND nome='Demo' AND cognome='cliente') OR (id_utente=900002 AND email='organizzatore.demo@example.invalid' AND nome='Demo' AND cognome='organizzatore') OR (id_utente=900003 AND email='admin.demo@example.invalid' AND nome='Demo' AND cognome='admin')")) {
+            rs.next();
+            if (rs.getInt(1) != 3) { throw new IllegalStateException("Synthetic owners mismatch; no data changed."); }
+        }
+        update(db, "UPDATE attivita SET titolo='Laboratorio teatrale demo',descrizione='Laboratorio teatrale sintetico per la dimostrazione locale',tipologia_attivita='Arte',caratteristiche_accessibilita=JSON_ARRAY('Sedia a rotelle') WHERE id_attivita=900001");
+        // Preserve the existing date, bookings and group; only newly inserted activities get future dates.
+        addReviewFixtures(db, new PasswordService().codifica("OutlyDemo1!".toCharArray()));
+        System.out.println("Explicit synthetic-fixture upgrade applied; existing date and bookings retained.");
+    }
+
+    static void addReviewFixtures(Connection db, String hash) throws SQLException {
+        update(db, "INSERT INTO identitautente(id_utente) VALUES(900004)");
+        update(db, "INSERT INTO utenteregistrato(id_utente,email,nome,cognome,password,numero_telefono) VALUES(900004,'partecipante.demo@example.invalid','Demo','partecipante',?,'+390****0001')", hash);
+        update(db, "INSERT INTO cliente(id_utente,interessi,preferenze_socialita) VALUES(900004,JSON_ARRAY(),'MEDIA')");
+        update(db, "INSERT INTO identitaattivita(id_attivita) VALUES(900002),(900003)");
+        update(db, "INSERT INTO attivita(id_attivita,id_organizzatore,titolo,foto,descrizione,data,ora,indirizzo,citta,provincia,costo,durata,preferenze_socialita,tipologia_attivita,difficolta_tecnica,difficolta_fisica,numero_massimo_partecipanti) VALUES(900002,900002,'Trekking demo sul sentiero','demo-local','Escursione sintetica per la dimostrazione locale',?,'09:00:00','Via Demo 20',?,'SA',10,120,'ALTA','Natura','MEDIA','ALTA',15),(900003,900002,'Ceramica demo in atelier','demo-local','Atelier sintetico per la dimostrazione locale',?,'10:00:00','Via Demo 30','Vietri sul Mare','SA',25,120,'BASSA','Arte','BASSA','NESSUNA',8)", LocalDate.now().plusDays(8), "Cava de' Tirreni", LocalDate.now().plusDays(9));
+        update(db, "INSERT INTO gruppotemporaneo(id_attivita,stato) VALUES(900002,'APERTO'),(900003,'APERTO')");
+        update(db, "INSERT INTO prenotazione(id_attivita,id_cliente,stato) VALUES(900001,900004,'CONFERMATA')");
+        try (PreparedStatement query = db.prepareStatement("INSERT INTO clientegruppo(id_cliente,id_gruppo_temporaneo) SELECT 900004,id_gruppo_temporaneo FROM gruppotemporaneo WHERE id_attivita=900001 AND stato='APERTO'")) {
+            if (query.executeUpdate() != 1) {
+                throw new IllegalStateException("Synthetic activity requires one open group; transaction rolled back.");
+            }
+        }
+    }
+
     static void update(Connection db, String sql, Object... values) throws SQLException {
         try (PreparedStatement query = db.prepareStatement(sql)) {
             for (int i = 0; i < values.length; i++) { query.setObject(i + 1, values[i]); }

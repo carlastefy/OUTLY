@@ -336,7 +336,7 @@ extends Activity {
         LinearLayout.LayoutParams loginParams = this.lp(-1, 54);
         loginParams.topMargin = this.dp(44.0f);
         form.addView((View)login, (ViewGroup.LayoutParams)loginParams);
-        TextView register = this.text("sei nuovo? Registrati", 18, AQUA, false);
+        TextView register = this.text("Sei nuovo? Registrati", 18, AQUA, false);
         register.setOnClickListener(view -> this.showRegistration());
         LinearLayout.LayoutParams registerParams = this.lp(-1, 42);
         registerParams.topMargin = this.dp(2.0f);
@@ -807,31 +807,34 @@ extends Activity {
         LinearLayout locationCard = (LinearLayout)content.getChildAt(1);
         this.homeCityInput = (EditText)locationCard.getChildAt(0);
         searchButton.setOnClickListener(view -> this.navigate("filters"));
-        List<LinearLayout> activityCards = new ArrayList<>();
-        for (int i = 3; i < content.getChildCount(); i++) {
-            View child = content.getChildAt(i);
-            if (child instanceof LinearLayout) {
-                activityCards.add((LinearLayout)child);
-            }
+        LinearLayout activityTypes = home.findViewById(R.id.homeActivityTypes);
+        for (int i = 0; i < activityTypes.getChildCount(); i++) {
+            TextView chip = (TextView)activityTypes.getChildAt(i);
+            chip.setOnClickListener(view -> {
+                navigate("filters");
+                activityTypeSelection.setText(chip.getText());
+            });
         }
-        for (LinearLayout card : activityCards) {
-            this.setActivityCard(card, null, "Caricamento attività...");
-        }
+        LinearLayout activityCards = home.findViewById(R.id.homeActivities);
+        TextView status = this.text("Caricamento attività...", 14, MUTED, false);
+        activityCards.addView(status, this.lp(-1, -2));
         this.activityRepository.getActivities(new ActivityRepository.ResultCallback() {
             @Override
             public void onSuccess(List<ActivitySummary> activities) {
                 if (!currentScreen.equals("home")) {
                     return;
                 }
-                for (int i = 0; i < activityCards.size(); i++) {
-                    LinearLayout card = activityCards.get(i);
-                    if (i < activities.size()) {
-                        setActivityCard(card, activities.get(i), null);
-                    } else {
-                        setActivityCard(card, null,
-                                activities.isEmpty() ? "Nessuna attività disponibile."
-                                        : "Nessun'altra attività disponibile.");
-                    }
+                activityCards.removeAllViews();
+                if (activities.isEmpty()) {
+                    status.setText("Nessuna attività disponibile.");
+                    activityCards.addView(status, lp(-1, -2));
+                    return;
+                }
+                for (ActivitySummary activity : activities) {
+                    LinearLayout card = (LinearLayout)LayoutInflater.from(MainActivity.this)
+                            .inflate(R.layout.item_activity, activityCards, false);
+                    setActivityCard(card, activity);
+                    activityCards.addView(card);
                 }
             }
 
@@ -844,26 +847,22 @@ extends Activity {
                 if (!currentScreen.equals("home")) {
                     return;
                 }
-                for (LinearLayout card : activityCards) {
-                    setActivityCard(card, null, message);
-                }
+                status.setText(message);
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
             }
         });
         return home;
     }
 
-    private void setActivityCard(LinearLayout card, ActivitySummary activity, String status) {
+    private void setActivityCard(LinearLayout card, ActivitySummary activity) {
+        int[] photos = new int[]{R.drawable.ceramica, R.drawable.teatro, R.drawable.trekking};
+        ((ImageView)card.getChildAt(0)).setImageResource(
+                photos[activity.idAttivita == null ? 0 : (int)Math.floorMod(activity.idAttivita, 3L)]);
         LinearLayout details = (LinearLayout)card.getChildAt(1);
         TextView title = (TextView)details.getChildAt(0);
         TextView placeAndDate = (TextView)details.getChildAt(1);
         TextView price = (TextView)details.getChildAt(2);
-        if (activity == null) {
-            title.setText(status);
-            placeAndDate.setText("");
-            price.setText("");
-            return;
-        }
+
         title.setText(activity.titolo == null ? "" : activity.titolo);
         String city = activity.luogo == null || activity.luogo.citta == null
                 ? "" : activity.luogo.citta;
@@ -1081,9 +1080,9 @@ extends Activity {
         ((TextView)cardDetails.getChildAt(2)).setText(
                 result.compatibilitaPercentuale == null
                         ? "" : result.compatibilitaPercentuale + "% compatibile");
-        if (activity.titolo != null) {
-            ((TextView)((LinearLayout)card).getChildAt(0)).setText(activity.titolo);
-        }
+        int[] photos = new int[]{R.drawable.ceramica, R.drawable.teatro, R.drawable.trekking};
+        ((ImageView)((LinearLayout)card).getChildAt(0)).setImageResource(
+                photos[activity.idAttivita == null ? 0 : (int)Math.floorMod(activity.idAttivita, 3L)]);
         card.setOnClickListener(view -> {
             selectedActivity = activity;
             this.navigate("detail");
@@ -1569,7 +1568,10 @@ extends Activity {
         LinearLayout.LayoutParams emailParams = this.lp(-1, 70);
         emailParams.topMargin = this.dp(8.0f);
         body.addView((View)emailRow, (ViewGroup.LayoutParams)emailParams);
-        this.addProfileAction(body, "GESTIONE ATTIVIT\u00c0", PALE, TEAL, () -> this.navigate("organizer"));
+        if (this.currentUser != null && "ORGANIZZATORE".equals(this.currentUser.getRuolo())) {
+            this.addProfileAction(body, "GESTIONE ATTIVIT\u00c0", PALE, TEAL,
+                    () -> this.navigate("organizer"));
+        }
         this.addProfileAction(body, "MODIFICA PROFILO", PALE, TEAL, () -> this.navigate("profile-edit"));
         this.addProfileAction(body, "ELIMINA PROFILO", -1, RED,
                 () -> this.confirm("Eliminare il profilo?", this::deleteProfile));
