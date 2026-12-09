@@ -2,6 +2,9 @@ package it.unisa.outly.api.common;
 
 import it.unisa.outly.application.CodiceErrore;
 import it.unisa.outly.application.EccezioneApplicativa;
+import java.sql.SQLException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -13,6 +16,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice(basePackages = "it.unisa.outly.api")
 public final class GestoreErroriApi {
+    private static final Logger LOG = LoggerFactory.getLogger(GestoreErroriApi.class);
     @ExceptionHandler(EccezioneApplicativa.class)
     public ResponseEntity<ErroreApi> applicativa(EccezioneApplicativa errore) {
         return switch (errore.getCodice()) {
@@ -36,6 +40,24 @@ public final class GestoreErroriApi {
     }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErroreApi> imprevisto(Exception errore) {
+        // Never log exception messages/bodies: JDBC errors can contain credentials or SQL values.
+        StringBuilder diagnosi = new StringBuilder();
+        Throwable causa = errore;
+        for (int livello = 0; causa != null && livello < 8; livello++) {
+            if (livello > 0) { diagnosi.append(" <- "); }
+            diagnosi.append(causa.getClass().getName());
+            if (causa instanceof SQLException sql) {
+                String stato = sql.getSQLState();
+                diagnosi.append(" SQLState=").append(stato != null && stato.matches("[A-Z0-9]{5}") ? stato : "unknown")
+                        .append(" vendor=").append(sql.getErrorCode());
+            }
+            StackTraceElement[] traccia = causa.getStackTrace();
+            if (traccia.length > 0) {
+                diagnosi.append(" at ").append(traccia[0].getClassName()).append(":").append(traccia[0].getLineNumber());
+            }
+            causa = causa.getCause();
+        }
+        LOG.error("Unexpected API failure: {}", diagnosi);
         return ResponseEntity.status(500).body(new ErroreApi("ERRORE_INTERNO", "Operazione non completata.", "Riprova piu tardi."));
     }
     private ResponseEntity<ErroreApi> risposta(int stato, CodiceErrore codice, String messaggio, String azione) {

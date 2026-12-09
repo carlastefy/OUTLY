@@ -3,7 +3,15 @@ plugins {
     id "checkstyle"
 }
 
+def outlyBaseUrl = providers.gradleProperty("outlyBaseUrl").getOrElse("http://10.0.2.2:8080/")
+if (!(outlyBaseUrl ==~ /https?:\/\/[A-Za-z0-9.:-]+\//)) {
+    throw new GradleException("outlyBaseUrl must be an HTTP(S) origin with trailing slash")
+}
+
 android {
+    buildFeatures {
+        buildConfig = true
+    }
     namespace "it.unisa.outly"
     compileSdk 37
 
@@ -13,6 +21,7 @@ android {
         targetSdk 37
         versionCode 1
         versionName "1.0"
+        buildConfigField "String", "OUTLY_BASE_URL", '"' + outlyBaseUrl + '"'
     }
 
     compileOptions {

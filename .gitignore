@@ -1,2 +1,6 @@
 # Local IntelliJ IDEA metadata
 /.idea/
+
+# Persistent native demo data, credentials, logs and recordings
+/.local-demo/
+/demo/__pycache__/
