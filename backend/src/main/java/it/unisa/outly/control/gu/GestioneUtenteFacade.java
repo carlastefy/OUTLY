@@ -27,6 +27,7 @@ public final class GestioneUtenteFacade {
 
     public Profilo registra(ContestoOperazione c, Registrazione dati) { return profili.registra(c, dati); }
     public Identita accedi(ContestoOperazione c, Accesso dati) { return profili.accedi(c, dati); }
+    public Identita identita(ContestoOperazione c, Long idUtente) { return profili.identita(c, idUtente); }
     public void esci(ContestoOperazione c, Long idUtente) { profili.esci(c, idUtente); }
     public Profilo visualizza(ContestoOperazione c, Long idUtente) { return profili.visualizza(c, idUtente); }
     public Profilo modifica(ContestoOperazione c, Long idUtente, ModificaProfilo dati) {

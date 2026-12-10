@@ -307,7 +307,19 @@ extends Activity {
         return group;
     }
 
+    private void resetSessionState() {
+        this.currentUser = null;
+        this.currentProfile = null;
+        this.history.clear();
+        this.userBookings.clear();
+        this.selectedBooking = null;
+        this.reservationParticipants = null;
+        this.selectedAdminRequest = -1;
+        this.selectedAdminReport = -1;
+    }
+
     private void showLogin() {
+        this.resetSessionState();
         this.currentScreen = "login";
         this.avatarViews.clear();
         this.root.removeAllViews();
@@ -354,18 +366,22 @@ extends Activity {
         if (this.loginAction != null) {
             this.loginAction.setEnabled(false);
         }
-        this.authRepository.checkSession(new AuthRepository.ResultCallback<Boolean>() {
+        this.authRepository.checkSession(new AuthRepository.ResultCallback<LoginResponse>() {
             @Override
-            public void onSuccess(Boolean administrator) {
+            public void onSuccess(LoginResponse identity) {
                 checkingSavedSession = false;
                 if (!isFinishing()) {
-                    openApp(Boolean.TRUE.equals(administrator) ? "admin" : "home", false);
+                    currentUser = identity;
+                    currentProfile = null;
+                    history.clear();
+                    openApp(NavigationAccess.isAdministrator(identity) ? "admin" : "home", false);
                 }
             }
 
             @Override
             public void onFailure(String message, boolean sessionExpired) {
                 checkingSavedSession = false;
+                resetSessionState();
                 if (isFinishing()) {
                     return;
                 }
@@ -393,8 +409,8 @@ extends Activity {
         this.authRepository.login(email, password, new AuthRepository.ResultCallback<LoginResponse>() {
             @Override
             public void onSuccess(LoginResponse result) {
+                resetSessionState();
                 currentUser = result;
-                currentProfile = null;
                 loginPasswordInput.setText("");
                 openApp("AMMINISTRATORE".equals(result.getRuolo()) ? "admin" : "home", false);
             }
@@ -425,33 +441,27 @@ extends Activity {
     }
 
     private void logout() {
+        this.showLogin();
+        this.checkingSavedSession = true;
+        this.loginAction.setEnabled(false);
         this.authRepository.logout(new AuthRepository.ResultCallback<Void>() {
             @Override
             public void onSuccess(Void result) {
-                currentUser = null;
-                currentProfile = null;
-                userBookings.clear();
-                selectedBooking = null;
-                reservationParticipants = null;
-                history.clear();
+                checkingSavedSession = false;
+                if (isFinishing()) {
+                    return;
+                }
                 showLogin();
                 Toast.makeText(MainActivity.this, "Logout effettuato.", Toast.LENGTH_SHORT).show();
             }
 
             @Override
             public void onFailure(String message, boolean sessionExpired) {
+                checkingSavedSession = false;
                 if (isFinishing()) {
                     return;
                 }
-                if (sessionExpired) {
-                    currentUser = null;
-                    currentProfile = null;
-                    userBookings.clear();
-                    selectedBooking = null;
-                    reservationParticipants = null;
-                    history.clear();
-                    showLogin();
-                }
+                showLogin();
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
             }
         });
@@ -759,7 +769,10 @@ extends Activity {
     }
 
     private void showMenu(View anchor) {
-        CharSequence[] options = new String[]{"Home", "Risultati ricerca", "Prenotazioni", "Segnalazione cliente", "Area amministratore"};
+        boolean administrator = NavigationAccess.isAdministrator(this.currentUser);
+        CharSequence[] options = administrator
+                ? new String[]{"Home", "Risultati ricerca", "Prenotazioni", "Segnalazione cliente", "Area amministratore"}
+                : new String[]{"Home", "Risultati ricerca", "Prenotazioni", "Segnalazione cliente"};
         new AlertDialog.Builder((Context)this).setItems(options, (dialog, which) -> {
             String[] screens = new String[]{"home", "results", "bookings", "report", "admin"};
             this.navigate(screens[which]);
@@ -771,6 +784,15 @@ extends Activity {
     }
 
     private void showContent(String screen) {
+        String allowed = NavigationAccess.destination(this.currentUser, screen);
+        if ("login".equals(allowed)) {
+            this.showLogin();
+            return;
+        }
+        if (!allowed.equals(screen)) {
+            this.history.clear();
+            screen = allowed;
+        }
         this.currentScreen = screen;
         if (this.contentFrame == null) {
             return;

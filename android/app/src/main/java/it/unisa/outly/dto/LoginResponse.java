@@ -7,6 +7,11 @@ public final class LoginResponse {
     public LoginResponse() {
     }
 
+    public boolean isValid() {
+        return idUtente != null && idUtente > 0 && ("CLIENTE".equals(ruolo)
+                || "ORGANIZZATORE".equals(ruolo) || "AMMINISTRATORE".equals(ruolo));
+    }
+
     public Long getIdUtente() {
         return idUtente;
     }

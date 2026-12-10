@@ -38,7 +38,7 @@ public final class AuthRepository {
         apiService = ApiClient.getApiService(context);
         cookieJar = ApiClient.getCookieJar(context);
         sessionUrl = HttpUrl.get(ApiClient.BASE_URL).newBuilder()
-                .addPathSegments("api/utenti/me")
+                .addPathSegments("api/sessioni/corrente")
                 .build();
     }
 
@@ -52,7 +52,7 @@ public final class AuthRepository {
             public void onResponse(Call<LoginResponse> call, Response<LoginResponse> response) {
                 if (response.isSuccessful()) {
                     LoginResponse result = response.body();
-                    if (result == null || result.getIdUtente() == null || result.getRuolo() == null) {
+                    if (result == null || !result.isValid()) {
                         callback.onFailure("Risposta di accesso non valida.", false);
                     } else if (!hasSavedSession()) {
                         callback.onFailure("Il server non ha fornito il cookie di sessione.", false);
@@ -105,34 +105,32 @@ public final class AuthRepository {
         });
     }
 
-    public void checkSession(ResultCallback<Boolean> callback) {
+    public void checkSession(ResultCallback<LoginResponse> callback) {
         if (!hasSavedSession()) {
             callback.onFailure("Nessuna sessione salvata.", true);
             return;
         }
-        apiService.getCurrentUser().enqueue(new Callback<UserProfile>() {
+        apiService.getCurrentIdentity().enqueue(new Callback<LoginResponse>() {
             @Override
-            public void onResponse(Call<UserProfile> call, Response<UserProfile> response) {
+            public void onResponse(Call<LoginResponse> call, Response<LoginResponse> response) {
                 if (response.isSuccessful()) {
-                    if (response.body() != null && response.body().idUtente != null) {
-                        callback.onSuccess(false);
+                    LoginResponse identity = response.body();
+                    if (identity != null && identity.isValid()) {
+                        callback.onSuccess(identity);
                     } else {
-                        callback.onFailure("Risposta profilo non valida.", false);
+                        callback.onFailure("Risposta identita non valida.", false);
                     }
                 } else if (response.code() == 401) {
                     cookieJar.clearSessionCookie();
                     closeErrorBody(response);
-                    callback.onFailure("La sessione è scaduta. Accedi di nuovo.", true);
-                } else if (response.code() == 403) {
-                    closeErrorBody(response);
-                    callback.onSuccess(true);
+                    callback.onFailure("La sessione e scaduta. Accedi di nuovo.", true);
                 } else {
                     callback.onFailure(errorMessage(response, "Impossibile verificare la sessione."), false);
                 }
             }
 
             @Override
-            public void onFailure(Call<UserProfile> call, Throwable error) {
+            public void onFailure(Call<LoginResponse> call, Throwable error) {
                 callback.onFailure("Errore di rete durante la verifica della sessione.", false);
             }
         });
@@ -224,11 +222,10 @@ public final class AuthRepository {
         apiService.logout().enqueue(new Callback<Void>() {
             @Override
             public void onResponse(Call<Void> call, Response<Void> response) {
+                cookieJar.clearSessionCookie();
                 if (response.isSuccessful()) {
-                    cookieJar.clearSessionCookie();
                     callback.onSuccess(null);
                 } else if (response.code() == 401) {
-                    cookieJar.clearSessionCookie();
                     closeErrorBody(response);
                     callback.onFailure("La sessione era già scaduta.", true);
                 } else {
@@ -238,7 +235,8 @@ public final class AuthRepository {
 
             @Override
             public void onFailure(Call<Void> call, Throwable error) {
-                callback.onFailure("Errore di rete durante il logout. Riprova.", false);
+                cookieJar.clearSessionCookie();
+                callback.onFailure("Disconnessione locale effettuata. Impossibile confermare il logout sul server.", false);
             }
         });
     }

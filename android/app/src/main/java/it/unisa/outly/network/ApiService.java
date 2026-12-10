@@ -56,6 +56,9 @@ public interface ApiService {
     @DELETE("api/utenti/me")
     Call<Void> deleteCurrentUser();
 
+    @GET("api/sessioni/corrente")
+    Call<LoginResponse> getCurrentIdentity();
+
     @DELETE("api/sessioni/corrente")
     Call<Void> logout();
 }
