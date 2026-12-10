@@ -7,8 +7,12 @@ import java.util.Set;
 
 public record CriteriRicerca(BigDecimal budgetMax, String citta, String provincia,
         Set<String> caratteristicheAccessibilita, String tipologiaAttivita,
-        Livello preferenzeSocialita, Livello difficoltaTecnica, Livello difficoltaFisica) {
+        Livello preferenzeSocialita, Livello difficoltaTecnica, Livello difficoltaFisica,
+        Integer minutiDisponibili) {
     public CriteriRicerca {
+        if (minutiDisponibili != null && minutiDisponibili <= 0) {
+            throw new IllegalArgumentException("Minuti disponibili non validi: inserisci un intero maggiore di zero");
+        }
         if (budgetMax != null && budgetMax.signum() < 0) {
             throw new IllegalArgumentException("Budget negativo");
         }

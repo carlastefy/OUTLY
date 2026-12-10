@@ -123,6 +123,7 @@ extends Activity {
     private EditText registrationPhoneInput;
     private EditText homeCityInput;
     private EditText searchBudgetInput;
+    private EditText searchTimeInput;
     private SeekBar socialitySlider;
     private SeekBar technicalDifficultySlider;
     private SeekBar physicalDifficultySlider;
@@ -918,7 +919,11 @@ extends Activity {
             body.addView((View)this.text("Città: " + this.homeCityInput.getText().toString().trim(),
                     13, MUTED, false), (ViewGroup.LayoutParams)this.lp(-1, 28));
         }
-        this.addField(body, "tempo", "0 min", 2, 44, 12);
+        LinearLayout timeField = this.labeledField("tempo", "0 min", 2, 44);
+        this.searchTimeInput = (EditText)timeField.getChildAt(1);
+        LinearLayout.LayoutParams timeParams = this.lp(-1, -2);
+        timeParams.topMargin = this.dp(12.0f);
+        body.addView((View)timeField, (ViewGroup.LayoutParams)timeParams);
         this.socialitySlider = this.addFilterSlider(body, "socialit\u00e0", 12);
         this.technicalDifficultySlider = this.addFilterSlider(body, "difficolt\u00e0 tecnica", 12);
         this.physicalDifficultySlider = this.addFilterSlider(body, "difficolt\u00e0 fisica", 12);
@@ -995,6 +1000,21 @@ extends Activity {
             }
         }
 
+        Integer availableMinutes = null;
+        String time = this.searchTimeInput.getText().toString().trim();
+        if (!time.isEmpty()) {
+            try {
+                availableMinutes = Integer.valueOf(time);
+                if (availableMinutes <= 0) {
+                    throw new NumberFormatException("Non-positive available minutes");
+                }
+            } catch (NumberFormatException exception) {
+                Toast.makeText(this, "Inserisci minuti disponibili interi maggiori di zero.",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+
         String city = this.homeCityInput == null
                 ? null : this.homeCityInput.getText().toString().trim();
         if (city != null && city.isEmpty()) {
@@ -1010,7 +1030,7 @@ extends Activity {
         this.pendingActivitySearch = new ActivitySearchRequest(
                 budgetMax, city, null, accessibilityCriteria, activityType,
                 searchLevel(this.socialitySlider), searchLevel(this.technicalDifficultySlider),
-                searchLevel(this.physicalDifficultySlider));
+                searchLevel(this.physicalDifficultySlider), availableMinutes);
         this.navigate("results");
     }
 

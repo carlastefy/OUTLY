@@ -57,7 +57,8 @@ public final class RicercaCompatibilitaControl {
                     .divide(BigDecimal.valueOf(selezionate), 2, RoundingMode.HALF_UP);
     }
     private boolean ammessa(Attivita a, CriteriRicerca r) {
-        return (r.budgetMax() == null || a.getCosto().compareTo(r.budgetMax()) <= 0)
+        return (r.minutiDisponibili() == null || a.getDurataMinuti() <= r.minutiDisponibili())
+                && (r.budgetMax() == null || a.getCosto().compareTo(r.budgetMax()) <= 0)
                 && (r.citta() == null || a.getLuogo().citta().equals(r.citta()))
                 && (r.provincia() == null || a.getLuogo().provincia().equals(r.provincia()))
                 && (r.tipologiaAttivita() == null || a.getTipologiaAttivita().equals(r.tipologiaAttivita()))
