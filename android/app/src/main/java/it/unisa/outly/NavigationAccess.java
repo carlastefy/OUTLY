@@ -20,6 +20,10 @@ final class NavigationAccess {
         if (screen != null && screen.startsWith("admin") && !isAdministrator(identity)) {
             return "home";
         }
+        if (("organizer".equals(screen) || "activity-create".equals(screen)
+                || "activity-edit".equals(screen)) && !"ORGANIZZATORE".equals(identity.getRuolo())) {
+            return "home";
+        }
         return screen;
     }
 }

@@ -63,6 +63,13 @@ public final class AttivitaController {
         return runner.esegui(PianoOperazione.perUtente(Tipo.ELENCO_ATTIVITA, attore),
                 c -> gestione.elenco(c, attore));
     }
+    @GetMapping("/mie")
+    public List<Sintesi> proprie(HttpServletRequest richiesta) {
+        Long attore = SupportoApi.idUtente(richiesta.getSession(false));
+        return runner.esegui(PianoOperazione.perUtente(Tipo.ATTIVITA_PROPRIE, attore),
+                c -> gestione.proprie(c, attore));
+    }
+
     @GetMapping("/{id}")
     public Dettaglio dettaglio(@PathVariable("id") Long id, HttpServletRequest richiesta) {
         Long attore = SupportoApi.idUtente(richiesta.getSession(false));

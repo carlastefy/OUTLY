@@ -3,4 +3,15 @@
     <string name="app_name">Outly</string>
     <string name="gruppo_temporaneo">Gruppo temporaneo</string>
     <string name="le_tue_prenotazioni">Le tue prenotazioni</string>
+    <string name="organizer_invalid_request">Compila tutti i campi e inserisci un riferimento HTTP(S) valido.</string>
+    <string name="organizer_submitting">Invio in corso…</string>
+    <string name="organizer_request_saved">Richiesta #%1$s salvata: %2$s</string>
+    <string name="organizer_select_activity">Seleziona un\'attività dal tuo elenco.</string>
+    <string name="organizer_other_owner">Non puoi modificare attività di altri organizzatori.</string>
+    <string name="organizer_accessibility_count">Accessibilità: %1$d</string>
+    <string name="organizer_invalid_activity">Controlla foto HTTP(S), costo, durata e capienza.</string>
+    <string name="organizer_saving">Salvataggio in corso…</string>
+    <string name="organizer_activity_saved">Attività #%1$s salvata sul server.</string>
+    <string name="organizer_reason_required">Inserisci una motivazione.</string>
+    <string name="organizer_sending_decision">Invio decisione…</string>
 </resources>

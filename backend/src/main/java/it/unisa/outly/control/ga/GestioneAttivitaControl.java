@@ -64,6 +64,13 @@ public final class GestioneAttivitaControl {
         Collegamenti.scollegaAttivita(c, id);
     }
 
+    public List<Sintesi> proprie(ContestoOperazione c, Long idAttore) {
+        Attori.organizzatore(c, idAttore);
+        return c.attivita().stream().filter(a -> a.getIdOrganizzatore().equals(idAttore))
+                .map(a -> Sintesi.da(new SintesiAttivita(a.getIdAttivita(), a.getTitolo(),
+                        a.getData(), a.getOra(), a.getLuogo(), a.getCosto(), a.statoAl(c.adesso())))).toList();
+    }
+
     public List<Sintesi> elenco(ContestoOperazione c, Long idAttore) {
         Attori.cliente(c, idAttore);
         return c.sintesiAttivita().stream().filter(s -> s.visibileAl(c.adesso()))
