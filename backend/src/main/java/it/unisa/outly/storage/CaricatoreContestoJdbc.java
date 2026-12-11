@@ -64,6 +64,7 @@ public final class CaricatoreContestoJdbc {
                 aggiungiTutti(s.richieste, richieste.cercaPerCliente(p.idAttore()));
             case ELIMINAZIONE_PROFILO -> eliminazione(s);
             case ELENCO_ATTIVITA -> s.sintesi.addAll(attivita.caricaSintesi());
+            case ATTIVITA_PROPRIE -> aggiungiTutti(s.attivita, attivita.cercaPerOrganizzatore(p.idAttore()));
             case RICERCA_ATTIVITA -> aggiungiTutti(s.attivita, attivita.caricaTutti());
             case CONSULTAZIONE_RICHIESTE -> aggiungiTutti(s.richieste, richieste.caricaTutti());
             case CONSULTAZIONE_SEGNALAZIONI -> aggiungiTutti(s.segnalazioni, segnalazioni.caricaTutti());
