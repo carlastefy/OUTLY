@@ -23,6 +23,27 @@ import retrofit2.http.Path;
 import retrofit2.http.PATCH;
 
 public interface ApiService {
+    @POST("api/richieste-organizzatore")
+    Call<it.unisa.outly.dto.OrganizerDtos.Outcome> submitOrganizerRequest(
+            @Body it.unisa.outly.dto.OrganizerDtos.Request request);
+
+    @GET("api/amministrazione/richieste-organizzatore")
+    Call<List<it.unisa.outly.dto.OrganizerDtos.Review>> getOrganizerRequests();
+
+    @POST("api/amministrazione/richieste-organizzatore/{id}/valutazione")
+    Call<it.unisa.outly.dto.OrganizerDtos.Review> evaluateOrganizerRequest(
+            @Path("id") Long id, @Body it.unisa.outly.dto.OrganizerDtos.Decision decision);
+
+    @GET("api/attivita/mie")
+    Call<List<ActivitySummary>> getOwnActivities();
+
+    @POST("api/attivita")
+    Call<ActivityDetail> createActivity(@Body it.unisa.outly.dto.ActivityWriteRequest request);
+
+    @PATCH("api/attivita/{id}")
+    Call<ActivityDetail> updateActivity(@Path("id") Long id,
+            @Body it.unisa.outly.dto.ActivityWriteRequest request);
+
     @POST("api/sessioni")
     Call<LoginResponse> login(@Body LoginRequest request);
 
@@ -55,6 +76,9 @@ public interface ApiService {
 
     @DELETE("api/utenti/me")
     Call<Void> deleteCurrentUser();
+
+    @GET("api/sessioni/corrente")
+    Call<LoginResponse> getCurrentIdentity();
 
     @DELETE("api/sessioni/corrente")
     Call<Void> logout();

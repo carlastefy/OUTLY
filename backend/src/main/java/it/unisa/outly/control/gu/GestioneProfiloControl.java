@@ -54,10 +54,14 @@ public final class GestioneProfiloControl {
             if (corrispondenze.size() > 1) { throw errore(CodiceErrore.INTEGRAZIONE_NON_DISPONIBILE); }
             if (corrispondenze.isEmpty() || !passwordService.verifica(password,
                     corrispondenze.get(0).getPasswordCodificata())) { throw errore(CodiceErrore.NON_AUTENTICATO); }
-            UtenteRegistrato u = corrispondenze.get(0);
-            return new Identita(u.getIdUtente(), u instanceof Amministratore ? "AMMINISTRATORE"
-                    : u instanceof Organizzatore ? "ORGANIZZATORE" : "CLIENTE");
+            return identita(c, corrispondenze.get(0).getIdUtente());
         } finally { if (password != null) { Arrays.fill(password, '\0'); } }
+    }
+
+    public Identita identita(ContestoOperazione c, Long idUtente) {
+        UtenteRegistrato u = Attori.utente(c, idUtente);
+        return new Identita(u.getIdUtente(), u instanceof Amministratore ? "AMMINISTRATORE"
+                : u instanceof Organizzatore ? "ORGANIZZATORE" : "CLIENTE");
     }
 
     public void esci(ContestoOperazione c, Long idUtente) { Attori.utente(c, idUtente); }

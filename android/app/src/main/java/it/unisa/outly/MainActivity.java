@@ -62,6 +62,10 @@ import it.unisa.outly.dto.LoginResponse;
 import it.unisa.outly.dto.RegistrationRequest;
 import it.unisa.outly.repository.ActivityRepository;
 import it.unisa.outly.repository.AuthRepository;
+import it.unisa.outly.repository.OrganizerRepository;
+import it.unisa.outly.dto.OrganizerDtos;
+import it.unisa.outly.dto.ActivityWriteRequest;
+import java.util.function.Consumer;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.text.ParsePosition;
@@ -100,7 +104,10 @@ extends Activity {
     private TextView organizerDocumentView;
     private int selectedAdminRequest = -1;
     private int selectedAdminReport = -1;
-    private final boolean[] pendingAdminRequests = {true, true};
+    private OrganizerDtos.Review selectedOrganizerRequest;
+    private Long editingActivityId;
+    private OrganizerRepository organizerRepository;
+    private boolean organizerWritePending;
     private final boolean[] pendingAdminReports = {true, true};
     private String adminName = "Amministratore";
     private String adminEmail = "admin@outly.it";
@@ -163,6 +170,7 @@ extends Activity {
         this.root.requestApplyInsets();
         this.authRepository = new AuthRepository(this);
         this.activityRepository = new ActivityRepository(this);
+        this.organizerRepository = new OrganizerRepository(this);
         this.showLogin();
         this.verifySavedSession();
     }
@@ -307,7 +315,21 @@ extends Activity {
         return group;
     }
 
+    private void resetSessionState() {
+        this.currentUser = null;
+        this.currentProfile = null;
+        this.history.clear();
+        this.userBookings.clear();
+        this.selectedBooking = null;
+        this.reservationParticipants = null;
+        this.selectedAdminRequest = -1;
+        this.selectedOrganizerRequest = null;
+        this.editingActivityId = null;
+        this.selectedAdminReport = -1;
+    }
+
     private void showLogin() {
+        this.resetSessionState();
         this.currentScreen = "login";
         this.avatarViews.clear();
         this.root.removeAllViews();
@@ -354,18 +376,22 @@ extends Activity {
         if (this.loginAction != null) {
             this.loginAction.setEnabled(false);
         }
-        this.authRepository.checkSession(new AuthRepository.ResultCallback<Boolean>() {
+        this.authRepository.checkSession(new AuthRepository.ResultCallback<LoginResponse>() {
             @Override
-            public void onSuccess(Boolean administrator) {
+            public void onSuccess(LoginResponse identity) {
                 checkingSavedSession = false;
                 if (!isFinishing()) {
-                    openApp(Boolean.TRUE.equals(administrator) ? "admin" : "home", false);
+                    currentUser = identity;
+                    currentProfile = null;
+                    history.clear();
+                    openApp(NavigationAccess.isAdministrator(identity) ? "admin" : "home", false);
                 }
             }
 
             @Override
             public void onFailure(String message, boolean sessionExpired) {
                 checkingSavedSession = false;
+                resetSessionState();
                 if (isFinishing()) {
                     return;
                 }
@@ -393,8 +419,8 @@ extends Activity {
         this.authRepository.login(email, password, new AuthRepository.ResultCallback<LoginResponse>() {
             @Override
             public void onSuccess(LoginResponse result) {
+                resetSessionState();
                 currentUser = result;
-                currentProfile = null;
                 loginPasswordInput.setText("");
                 openApp("AMMINISTRATORE".equals(result.getRuolo()) ? "admin" : "home", false);
             }
@@ -425,33 +451,27 @@ extends Activity {
     }
 
     private void logout() {
+        this.showLogin();
+        this.checkingSavedSession = true;
+        this.loginAction.setEnabled(false);
         this.authRepository.logout(new AuthRepository.ResultCallback<Void>() {
             @Override
             public void onSuccess(Void result) {
-                currentUser = null;
-                currentProfile = null;
-                userBookings.clear();
-                selectedBooking = null;
-                reservationParticipants = null;
-                history.clear();
+                checkingSavedSession = false;
+                if (isFinishing()) {
+                    return;
+                }
                 showLogin();
                 Toast.makeText(MainActivity.this, "Logout effettuato.", Toast.LENGTH_SHORT).show();
             }
 
             @Override
             public void onFailure(String message, boolean sessionExpired) {
+                checkingSavedSession = false;
                 if (isFinishing()) {
                     return;
                 }
-                if (sessionExpired) {
-                    currentUser = null;
-                    currentProfile = null;
-                    userBookings.clear();
-                    selectedBooking = null;
-                    reservationParticipants = null;
-                    history.clear();
-                    showLogin();
-                }
+                showLogin();
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
             }
         });
@@ -759,7 +779,10 @@ extends Activity {
     }
 
     private void showMenu(View anchor) {
-        CharSequence[] options = new String[]{"Home", "Risultati ricerca", "Prenotazioni", "Segnalazione cliente", "Area amministratore"};
+        boolean administrator = NavigationAccess.isAdministrator(this.currentUser);
+        CharSequence[] options = administrator
+                ? new String[]{"Home", "Risultati ricerca", "Prenotazioni", "Segnalazione cliente", "Area amministratore"}
+                : new String[]{"Home", "Risultati ricerca", "Prenotazioni", "Segnalazione cliente"};
         new AlertDialog.Builder((Context)this).setItems(options, (dialog, which) -> {
             String[] screens = new String[]{"home", "results", "bookings", "report", "admin"};
             this.navigate(screens[which]);
@@ -771,6 +794,15 @@ extends Activity {
     }
 
     private void showContent(String screen) {
+        String allowed = NavigationAccess.destination(this.currentUser, screen);
+        if ("login".equals(allowed)) {
+            this.showLogin();
+            return;
+        }
+        if (!allowed.equals(screen)) {
+            this.history.clear();
+            screen = allowed;
+        }
         this.currentScreen = screen;
         if (this.contentFrame == null) {
             return;
@@ -788,6 +820,7 @@ extends Activity {
             case "organizer-request" -> this.organizerRequestPage();
             case "organizer" -> this.organizerPage();
             case "activity-create" -> this.activityCreatePage();
+            case "activity-edit" -> this.activityEditPage();
             case "report" -> this.reportPage();
             case "admin" -> this.adminPage();
             case "admin-edit" -> this.adminEditPage();
@@ -1597,6 +1630,7 @@ extends Activity {
                 () -> this.confirm("Eliminare il profilo?", this::deleteProfile));
         this.addProfileAction(body, "LOGOUT", -1, MUTED, this::logout);
         this.addProfileAction(body, "RICHIESTA ORGANIZZATORE", PALE, TEAL, () -> this.navigate("organizer-request"));
+        this.addProfileAction(body, "AGGIORNA RUOLO DAL SERVER", PALE, TEAL, this::refreshOrganizerIdentity);
         this.loadCurrentProfile();
         return this.scroll(body, 22);
     }
@@ -1731,104 +1765,234 @@ extends Activity {
     }
 
     private View organizerRequestPage() {
-        LinearLayout body = this.column();
-        body.addView((View)this.title("Richiesta Riconoscimento Organizzatore"), (ViewGroup.LayoutParams)this.lp(-1, -2));
-        this.addField(body, "Nome dell'attivit\u00e0", "Scrivi qui", 1, 46, 8);
-        this.addField(body, "Tipologia attivit\u00e0", "Scrivi qui", 1, 46, 12);
-        this.addField(body, "Indirizzo", "es.: Via Roma 13, Roma (RM)", 1, 46, 12);
-        this.addField(body, "Partita IVA", "Scrivi qui", 1, 46, 12);
-        this.addField(body, "Descrizione attivit\u00e0", "Scrivi qui", 131073, 110, 12);
-        LinearLayout documentField = this.column();
-        LinearLayout.LayoutParams documentParams = this.lp(-1, -2);
-        documentParams.topMargin = this.dp(12.0f);
-        body.addView((View)documentField, (ViewGroup.LayoutParams)documentParams);
-        documentField.addView((View)this.text("Documento esercizio commerciale", 14, INK, true),
-            (ViewGroup.LayoutParams)this.lp(-1, -2));
-        this.organizerDocumentView = this.valueBox(
-            this.organizerDocumentName == null ? "\ud83d\udcce  Aggiungi documento" : this.organizerDocumentName, 46);
-        this.organizerDocumentView.setTextColor(this.organizerDocumentName == null ? MUTED : INK);
-        this.organizerDocumentView.setOnClickListener(view -> this.chooseOrganizerDocument());
-        this.organizerDocumentView.setContentDescription((CharSequence)"Seleziona documento esercizio commerciale");
-        LinearLayout.LayoutParams documentViewParams = this.lp(-1, 46);
-        documentViewParams.topMargin = this.dp(8.0f);
-        documentField.addView((View)this.organizerDocumentView, (ViewGroup.LayoutParams)documentViewParams);
-        TextView send = this.primaryAction("INVIA", () -> Toast.makeText((Context)this, (CharSequence)"Richiesta inviata", (int)0).show());
-        LinearLayout.LayoutParams sendParams = this.lp(-1, 54);
-        sendParams.topMargin = this.dp(16.0f);
-        body.addView((View)send, (ViewGroup.LayoutParams)sendParams);
-        return this.scroll(body, 22);
+        LinearLayout body = column();
+        body.addView(title("Richiesta riconoscimento organizzatore"));
+        EditText name = organizerField(body, "Nome esercizio", "", 1);
+        EditText type = organizerField(body, "Tipologia esercizio", "", 1);
+        EditText address = organizerField(body, "Indirizzo esercizio", "", 1);
+        EditText vat = organizerField(body, "Partita IVA (11 cifre)", "", 2);
+        EditText description = organizerField(body, "Descrizione esercizio", "", 131073);
+        body.addView(text("Inserisci un riferimento HTTP(S) consultabile dall'amministratore. "
+                + "Non viene caricato alcun file dal telefono.", 14, MUTED, false));
+        EditText document = organizerField(body, "Documento HTTP(S)", "", 17);
+        TextView status = text("", 14, MUTED, false);
+        TextView send = primaryAction("INVIA", () -> { });
+        send.setOnClickListener(v -> {
+            if (organizerWritePending) { return; }
+            OrganizerDtos.Request data = new OrganizerDtos.Request();
+            data.nomeEsercizio = value(name);
+            data.tipologiaEsercizio = value(type);
+            data.indirizzoEsercizio = value(address);
+            data.partitaIVA = value(vat);
+            data.descrizioneEsercizio = value(description);
+            data.documentoGestioneEsercizio = value(document);
+            if (data.nomeEsercizio.isEmpty() || data.tipologiaEsercizio.isEmpty()
+                    || data.indirizzoEsercizio.isEmpty() || !data.partitaIVA.matches("[0-9]{11}")
+                    || data.descrizioneEsercizio.isEmpty() || !httpReference(data.documentoGestioneEsercizio)) {
+                status.setText(R.string.organizer_invalid_request);
+                return;
+            }
+            organizerWritePending = true;
+            send.setEnabled(false);
+            status.setText(R.string.organizer_submitting);
+            organizerRepository.submit(data, organizerResult(body, status, send, true, saved -> {
+                status.setText(getString(R.string.organizer_request_saved, String.valueOf(saved.idRichiestaOrganizzatore), saved.stato));
+                send.setEnabled(false);
+            }));
+        });
+        body.addView(status);
+        body.addView(send, lp(-1, 54));
+        return scroll(body, 22);
+    }
+
+    private EditText organizerField(LinearLayout body, String label, String initial, int type) {
+        EditText field = addField(body, label, label, type, 48, 8);
+        field.setContentDescription(label);
+        field.setText(initial == null ? "" : initial);
+        return field;
+    }
+
+    private String value(EditText field) { return field.getText().toString().trim(); }
+
+    private boolean httpReference(String value) {
+        try {
+            java.net.URI uri = java.net.URI.create(value);
+            return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                    && uri.getHost() != null && uri.getUserInfo() == null;
+        } catch (IllegalArgumentException error) { return false; }
+    }
+
+    private <T> OrganizerRepository.Result<T> organizerResult(View page, TextView status,
+            TextView action, boolean writing, Consumer<T> success) {
+        LoginResponse identity = currentUser;
+        return new OrganizerRepository.Result<T>() {
+            @Override public void onSuccess(T result) {
+                if (writing) { organizerWritePending = false; }
+                if (isFinishing() || currentUser != identity || !page.isAttachedToWindow()) { return; }
+                if (action != null) { action.setEnabled(true); }
+                success.accept(result);
+            }
+            @Override public void onFailure(String message, boolean expired) {
+                if (writing) { organizerWritePending = false; }
+                if (isFinishing() || currentUser != identity || !page.isAttachedToWindow()) { return; }
+                if (expired) { handleActivityFailure(message, true); return; }
+                if (action != null) { action.setEnabled(true); }
+                status.setText(message);
+            }
+        };
+    }
+
+    private void refreshOrganizerIdentity() {
+        if (checkingSavedSession) { return; }
+        checkingSavedSession = true;
+        LoginResponse previous = currentUser;
+        authRepository.checkSession(new AuthRepository.ResultCallback<LoginResponse>() {
+            @Override public void onSuccess(LoginResponse identity) {
+                checkingSavedSession = false;
+                if (isFinishing() || currentUser != previous) { return; }
+                currentUser = identity;
+                history.clear();
+                openApp(NavigationAccess.isAdministrator(identity) ? "admin" : "profile", false);
+            }
+            @Override public void onFailure(String message, boolean expired) {
+                checkingSavedSession = false;
+                if (!isFinishing() && currentUser == previous) { handleActivityFailure(message, expired); }
+            }
+        });
     }
 
     private View organizerPage() {
-        LinearLayout body = this.column();
-        body.addView((View)this.title("Gestione attivit\u00e0"), (ViewGroup.LayoutParams)this.lp(-1, -2));
-        TextView add = this.primaryAction("INSERISCI", () -> this.navigate("activity-create"));
-        body.addView((View)add, (ViewGroup.LayoutParams)this.lp(-1, 50));
-        for (int i = 0; i < 3; ++i) {
-            this.addActivityCard(body, i, true);
-            if (i == 0) {
-                View firstActivity = body.getChildAt(body.getChildCount() - 1);
-                LinearLayout.LayoutParams activityParams =
-                    (LinearLayout.LayoutParams)firstActivity.getLayoutParams();
-                activityParams.topMargin = this.dp(20.0f);
-                firstActivity.setLayoutParams(activityParams);
+        LinearLayout body = column();
+        body.addView(title("Gestione attività proprie"));
+        body.addView(primaryAction("INSERISCI", () -> navigate("activity-create")), lp(-1, 54));
+        TextView status = text("Caricamento...", 14, MUTED, false);
+        body.addView(status);
+        body.addView(softAction("AGGIORNA ELENCO", () -> openApp("organizer", false)), lp(-1, 48));
+        organizerRepository.ownActivities(organizerResult(body, status, null, false, activities -> {
+            status.setText(activities.isEmpty() ? "Non hai ancora attività." : "Attività: " + activities.size());
+            for (ActivitySummary activity : activities) {
+                body.addView(text("#" + activity.idAttivita + " · " + activity.titolo
+                        + " · " + activity.data + " · " + activity.stato, 16, INK, true));
+                body.addView(softAction("MODIFICA #" + activity.idAttivita, () -> {
+                    editingActivityId = activity.idAttivita;
+                    navigate("activity-edit");
+                }), lp(-1, 48));
             }
-        }
-        return this.scroll(body, 22);
+        }));
+        return scroll(body, 22);
     }
 
     private View activityCreatePage() {
-        LinearLayout body = this.column();
-        body.addView((View)this.title("Inserisci attivit\u00e0"), (ViewGroup.LayoutParams)this.lp(-1, -2));
-        LinearLayout photoLine = this.row();
-        LinearLayout titleGroup = this.column();
-        titleGroup.addView((View)this.text("titolo dell'attivit\u00e0", 14, INK, true), (ViewGroup.LayoutParams)this.lp(-1, -2));
-        EditText activityTitle = this.input("Scrivi qui", 1, 52);
-        LinearLayout.LayoutParams activityTitleParams = this.lp(-1, 52);
-        activityTitleParams.topMargin = this.dp(6.0f);
-        titleGroup.addView((View)activityTitle, (ViewGroup.LayoutParams)activityTitleParams);
-        photoLine.addView((View)titleGroup, (ViewGroup.LayoutParams)new LinearLayout.LayoutParams(0, -2, 1.0f));
-        TextView photo = this.text("\ud83d\udcce\n\ud83d\udcf7", 22, MUTED, false);
-        photo.setGravity(17);
-        photo.setBackground((Drawable)this.shape(FIELD, BORDER, 8.0f));
-        LinearLayout.LayoutParams photoParams = this.lp(72, 76);
-        photoParams.leftMargin = this.dp(10.0f);
-        photoLine.addView((View)photo, (ViewGroup.LayoutParams)photoParams);
-        photoLine.setOnClickListener(view -> Toast.makeText((Context)this, (CharSequence)"Seleziona una foto dell'attivit\u00e0", (int)0).show());
-        body.addView((View)photoLine, (ViewGroup.LayoutParams)this.lp(-1, -2));
-        LinearLayout.LayoutParams pair1 = this.lp(-1, -2);
-        pair1.topMargin = this.dp(8.0f);
-        body.addView((View)this.fieldPair("costo", "\u20ac 0,00", 8194, "durata", "0 min", 2), (ViewGroup.LayoutParams)pair1);
-        LinearLayout.LayoutParams pair2 = this.lp(-1, -2);
-        pair2.topMargin = this.dp(8.0f);
-        body.addView((View)this.fieldPair("data & ora", "01/01/2026", 4, "ora", "00:00", 4), (ViewGroup.LayoutParams)pair2);
-        LinearLayout.LayoutParams pair3 = this.lp(-1, -2);
-        pair3.topMargin = this.dp(8.0f);
-        body.addView((View)this.fieldPair("numero max partecipanti", "Numero da 0 a 100", 2, "difficolt\u00e0 fisica", "Scegli", 1), (ViewGroup.LayoutParams)pair3);
-        LinearLayout.LayoutParams accessParams = this.lp(-1, -2);
-        accessParams.topMargin = this.dp(8.0f);
-        body.addView((View)this.selectField("caratteristiche di accessibilit\u00e0", new String[]{"Sedia a rotelle", "Ascensore", "Difficolt\u00e0 motorie", "Sensibilit\u00e0 sensoriali", "Interprete LIS"}, 32), (ViewGroup.LayoutParams)accessParams);
-        LinearLayout categories = this.row();
-        categories.addView((View)this.selectField("preferenze di socialit\u00e0", new String[]{"Nessuna", "Bassa", "Media", "Alta"}, 32), (ViewGroup.LayoutParams)new LinearLayout.LayoutParams(0, -2, 1.0f));
-        LinearLayout.LayoutParams categoryParams = new LinearLayout.LayoutParams(0, -2, 1.0f);
-        categoryParams.leftMargin = this.dp(8.0f);
-        categories.addView((View)this.selectField("tipologia attivit\u00e0", new String[]{"Arte", "Giochi", "Sport", "Natura", "Cultura"}, 32), (ViewGroup.LayoutParams)categoryParams);
-        LinearLayout.LayoutParams technicalParams = new LinearLayout.LayoutParams(0, -2, 1.0f);
-        technicalParams.leftMargin = this.dp(8.0f);
-        categories.addView((View)this.selectField("difficolt\u00e0 tecnica", new String[]{"Nessuna", "Bassa", "Media", "Alta"}, 32), (ViewGroup.LayoutParams)technicalParams);
-        LinearLayout.LayoutParams categoriesParams = this.lp(-1, -2);
-        categoriesParams.topMargin = this.dp(8.0f);
-        body.addView((View)categories, (ViewGroup.LayoutParams)categoriesParams);
-        this.addCompactField(body, "descrizione attivit\u00e0", "Scrivi qui", 131073, 60, 8);
-        this.addCompactField(body, "luogo", "es.: Via Roma 13, Roma (RM)", 1, 32, 8);
-        TextView publish = this.primaryAction("CONFERMA", () -> {
-            Toast.makeText((Context)this, (CharSequence)"Attivit\u00e0 pubblicata", (int)0).show();
-            this.openApp("organizer", false);
+        return activityForm(null);
+    }
+
+    private View activityEditPage() {
+        LinearLayout body = column();
+        TextView status = text("Caricamento attività selezionata...", 16, MUTED, false);
+        body.addView(status);
+        Long id = editingActivityId;
+        LoginResponse identity = currentUser;
+        if (id == null) { status.setText(R.string.organizer_select_activity); return scroll(body, 22); }
+        activityRepository.getActivity(id, new ActivityRepository.DetailCallback() {
+            @Override public void onSuccess(ActivityDetail activity) {
+                if (isFinishing() || currentUser != identity || !body.isAttachedToWindow()) { return; }
+                if (!identity.getIdUtente().equals(activity.idOrganizzatore)) {
+                    status.setText(R.string.organizer_other_owner);
+                    return;
+                }
+                body.removeAllViews();
+                body.addView(activityForm(activity), new LinearLayout.LayoutParams(-1, -1));
+            }
+            @Override public void onFailure(String message, boolean expired) {
+                if (isFinishing() || currentUser != identity || !body.isAttachedToWindow()) { return; }
+                if (expired) { handleActivityFailure(message, true); } else { status.setText(message); }
+            }
         });
-        LinearLayout.LayoutParams publishParams = this.lp(-1, 54);
-        publishParams.topMargin = this.dp(12.0f);
-        body.addView((View)publish, (ViewGroup.LayoutParams)publishParams);
-        return this.scroll(body, 22);
+        return body;
+    }
+
+    private View activityForm(ActivityDetail existing) {
+        LinearLayout body = column();
+        ActivityDetail initial = existing == null ? new ActivityDetail() : existing;
+        body.addView(title(existing == null ? "Inserisci attività" : "Modifica attività #" + existing.idAttivita));
+        EditText name = organizerField(body, "Titolo attività", initial.titolo, 1);
+        EditText photo = organizerField(body, "Foto HTTP(S)", initial.foto, 17);
+        body.addView(text("Riferimento foto, non caricamento file. Tutti i campi sono obbligatori; "
+                + "accessibilità può essere vuota. Modifica consentita solo entro i vincoli del server (48 ore).",
+                14, MUTED, false));
+        EditText description = organizerField(body, "Descrizione attività", initial.descrizione, 131073);
+        EditText date = organizerField(body, "Data dd/MM/yyyy", initial.data, 1);
+        EditText time = organizerField(body, "Ora HH:mm", initial.ora, 1);
+        EditText address = organizerField(body, "Indirizzo", initial.luogo == null ? "" : initial.luogo.indirizzo, 1);
+        EditText city = organizerField(body, "Città", initial.luogo == null ? "" : initial.luogo.citta, 1);
+        EditText province = organizerField(body, "Provincia (sigla)", initial.luogo == null ? "" : initial.luogo.provincia, 1);
+        EditText cost = organizerField(body, "Costo euro", initial.costo == null ? "" : initial.costo.toPlainString(), 8194);
+        EditText duration = organizerField(body, "Durata minuti", initial.durataMinuti == null ? "" : initial.durataMinuti.toString(), 2);
+        EditText capacity = organizerField(body, "Capienza (1-100)", initial.numeroMassimoPartecipanti == null ? "" : initial.numeroMassimoPartecipanti.toString(), 2);
+        String[] levels = {"NESSUNA", "BASSA", "MEDIA", "ALTA"};
+        TextView sociality = organizerChoice(body, "Socialità", levels, initial.preferenzeSocialita);
+        TextView technical = organizerChoice(body, "Difficoltà tecnica", levels, initial.difficoltaTecnica);
+        TextView physical = organizerChoice(body, "Difficoltà fisica", levels, initial.difficoltaFisica);
+        TextView type = organizerChoice(body, "Tipologia attività", new String[]{"Arte", "Giochi", "Sport", "Natura", "Cultura"}, initial.tipologiaAttivita);
+        Set<String> accessibility = new LinkedHashSet<>(initial.caratteristicheAccessibilita == null
+                ? Collections.emptyList() : initial.caratteristicheAccessibilita);
+        TextView access = softAction("Accessibilità: " + accessibility.size(), () -> { });
+        String[] options = {"Sedia a rotelle", "Ascensore", "Difficoltà motorie", "Sensibilità sensoriali", "Interprete LIS"};
+        access.setOnClickListener(v -> {
+            boolean[] selected = new boolean[options.length];
+            for (int i = 0; i < options.length; i++) { selected[i] = accessibility.contains(options[i]); }
+            new AlertDialog.Builder(this).setTitle("Accessibilità").setMultiChoiceItems(options, selected,
+                    (dialog, index, checked) -> {
+                        if (checked) { accessibility.add(options[index]); } else { accessibility.remove(options[index]); }
+                    }).setPositiveButton("CONFERMA", (dialog, which) -> access.setText(getString(R.string.organizer_accessibility_count, accessibility.size()))).show();
+        });
+        body.addView(access, lp(-1, 48));
+        TextView status = text("", 14, MUTED, false);
+        TextView save = primaryAction("SALVA ATTIVITÀ", () -> { });
+        save.setOnClickListener(v -> {
+            if (organizerWritePending) { return; }
+            ActivityWriteRequest data = new ActivityWriteRequest();
+            try {
+                data.titolo = value(name); data.foto = value(photo); data.descrizione = value(description);
+                data.data = value(date); data.ora = value(time);
+                data.luogo = new ActivitySummary.Luogo();
+                data.luogo.indirizzo = value(address); data.luogo.citta = value(city);
+                data.luogo.provincia = value(province).toUpperCase(Locale.ROOT);
+                data.costo = new BigDecimal(value(cost).replace(',', '.'));
+                data.durataMinuti = Integer.valueOf(value(duration));
+                data.numeroMassimoPartecipanti = Integer.valueOf(value(capacity));
+                data.preferenzeSocialita = sociality.getText().toString();
+                data.difficoltaTecnica = technical.getText().toString();
+                data.difficoltaFisica = physical.getText().toString();
+                data.tipologiaAttivita = type.getText().toString();
+                data.caratteristicheAccessibilita = new ArrayList<>(accessibility);
+                if (!httpReference(data.foto)) { throw new IllegalArgumentException(); }
+            } catch (IllegalArgumentException error) {
+                status.setText(R.string.organizer_invalid_activity); return;
+            }
+            organizerWritePending = true;
+            save.setEnabled(false); status.setText(R.string.organizer_saving);
+            OrganizerRepository.Result<ActivityDetail> result = organizerResult(body, status, save, true, saved -> {
+                status.setText(getString(R.string.organizer_activity_saved, String.valueOf(saved.idAttivita)));
+                save.setEnabled(false);
+                body.addView(softAction("TORNA ALLE MIE ATTIVITÀ", () -> openApp("organizer", false)), lp(-1, 54));
+            });
+            if (existing == null) { organizerRepository.create(data, result); }
+            else { organizerRepository.update(existing.idAttivita, data, result); }
+        });
+        body.addView(status);
+        body.addView(save, lp(-1, 54));
+        return scroll(body, 22);
+    }
+
+    private TextView organizerChoice(LinearLayout body, String label, String[] choices, String initial) {
+        body.addView(text(label, 14, INK, true));
+        TextView choice = softAction(initial == null ? "Scegli" : initial, () -> { });
+        choice.setContentDescription(label);
+        choice.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(label)
+                .setItems(choices, (dialog, index) -> choice.setText(choices[index])).show());
+        body.addView(choice, lp(-1, 48));
+        return choice;
     }
 
     private LinearLayout fieldPair(String label1, String hint1, int type1, String label2, String hint2, int type2) {
@@ -1945,14 +2109,6 @@ extends Activity {
         return this.scroll(body, 22);
     }
 
-    private String[][] adminRequests() {
-        return new String[][]{
-            {"Caffè Ecstasy", "Sofia Bianchi", "Bar", "Via Ponzio Pilato 13, Salerno",
-                "IT12345678901", "Richiesta di abilitazione al ruolo di organizzatore per il locale Caffè Ecstasy."},
-            {"Caffè Letterario", "Luisa Romano", "Attività culturali", "Via Roma 45, Salerno",
-                "IT09876543210", "Documento dell'esercizio commerciale allegato alla richiesta."}
-        };
-    }
 
     private String[][] adminReports() {
         return new String[][]{
@@ -1965,22 +2121,25 @@ extends Activity {
     }
 
     private View adminRequestsPage() {
-        LinearLayout body = this.column();
-        body.addView((View)this.title("Richieste organizzatore"), (ViewGroup.LayoutParams)this.lp(-1, -2));
-        String[][] requests = this.adminRequests();
-        int visible = 0;
-        for (int i = 0; i < requests.length; i++) {
-            if (this.pendingAdminRequests[i]) {
-                this.addAdminListItem(body, requests[i][0], "Richiesta di " + requests[i][1],
-                    requests[i][2] + " · " + requests[i][3], true, i);
-                visible++;
+        LinearLayout body = column();
+        body.addView(title("Richieste organizzatore"));
+        TextView status = text("Caricamento...", 14, MUTED, false);
+        body.addView(status);
+        body.addView(softAction("AGGIORNA RICHIESTE", () -> openApp("admin-requests", false)), lp(-1, 48));
+        organizerRepository.requests(organizerResult(body, status, null, false, requests -> {
+            int pending = 0;
+            for (OrganizerDtos.Review request : requests) {
+                if (!"IN_ATTESA_DI_VERIFICA".equals(request.stato)) { continue; }
+                pending++;
+                body.addView(softAction("Richiesta #" + request.idRichiestaOrganizzatore + " · "
+                        + (request.datiEsercizio == null ? "Dati non disponibili" : request.datiEsercizio.nomeEsercizio), () -> {
+                    selectedOrganizerRequest = request;
+                    navigate("admin-request-detail");
+                }), lp(-1, 64));
             }
-        }
-        if (visible == 0) {
-            body.addView((View)this.text("Non ci sono richieste in sospeso.",
-                14, MUTED, false), (ViewGroup.LayoutParams)this.lp(-1, 48));
-        }
-        return this.scroll(body, 22);
+            status.setText(pending == 0 ? "Non ci sono richieste in sospeso." : "Richieste in attesa: " + pending);
+        }));
+        return scroll(body, 22);
     }
 
     private View adminReportsPage() {
@@ -2034,22 +2193,50 @@ extends Activity {
     }
 
     private View adminRequestDetailPage() {
-        if (this.selectedAdminRequest < 0 || !this.pendingAdminRequests[this.selectedAdminRequest]) {
-            return this.adminRequestsPage();
+        OrganizerDtos.Review request = selectedOrganizerRequest;
+        if (request == null || request.datiEsercizio == null) { return adminRequestsPage(); }
+        OrganizerDtos.Request data = request.datiEsercizio;
+        LinearLayout body = column();
+        body.addView(title("Richiesta #" + request.idRichiestaOrganizzatore));
+        addAdminDetailField(body, "CLIENTE", String.valueOf(request.idCliente));
+        addAdminDetailField(body, "NOME ESERCIZIO", data.nomeEsercizio);
+        addAdminDetailField(body, "TIPOLOGIA", data.tipologiaEsercizio);
+        addAdminDetailField(body, "INDIRIZZO", data.indirizzoEsercizio);
+        addAdminDetailField(body, "PARTITA IVA", data.partitaIVA);
+        addAdminDetailField(body, "DESCRIZIONE", data.descrizioneEsercizio);
+        TextView document = text(data.documentoGestioneEsercizio, 14, TEAL, false);
+        document.setTextIsSelectable(true);
+        body.addView(document);
+        body.addView(softAction("APRI DOCUMENTO HTTP(S)", () -> {
+            if (!httpReference(data.documentoGestioneEsercizio)) {
+                Toast.makeText(this, "Riferimento non HTTP(S): nessun file caricato.", Toast.LENGTH_LONG).show(); return;
+            }
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(data.documentoGestioneEsercizio))); }
+            catch (android.content.ActivityNotFoundException error) {
+                Toast.makeText(this, "Nessuna applicazione disponibile per aprire il riferimento.", Toast.LENGTH_LONG).show();
+            }
+        }), lp(-1, 48));
+        EditText reason = organizerField(body, "Motivazione obbligatoria", "", 131073);
+        TextView status = text("", 14, MUTED, false);
+        body.addView(status);
+        for (String decision : new String[]{"APPROVA", "RIFIUTA"}) {
+            TextView action = softAction(decision, () -> { });
+            action.setOnClickListener(v -> {
+                if (organizerWritePending) { return; }
+                if (value(reason).isEmpty()) { status.setText(R.string.organizer_reason_required); return; }
+                organizerWritePending = true;
+                action.setEnabled(false); status.setText(R.string.organizer_sending_decision);
+                organizerRepository.evaluate(request.idRichiestaOrganizzatore,
+                        new OrganizerDtos.Decision(decision, value(reason)),
+                        organizerResult(body, status, action, true, saved -> {
+                            selectedOrganizerRequest = null;
+                            openApp("admin-requests", false);
+                            Toast.makeText(this, "Decisione salvata: " + saved.stato, Toast.LENGTH_LONG).show();
+                        }));
+            });
+            body.addView(action, lp(-1, 48));
         }
-        String[] request = this.adminRequests()[this.selectedAdminRequest];
-        LinearLayout body = this.column();
-        body.addView((View)this.title("Dettaglio richiesta organizzatore"),
-            (ViewGroup.LayoutParams)this.lp(-1, -2));
-        body.addView((View)this.labeledValue("NOME ATTIVITÀ", request[0], 44),
-            (ViewGroup.LayoutParams)this.lp(-1, 70));
-        this.addAdminDetailField(body, "RICHIEDENTE", request[1]);
-        this.addAdminDetailField(body, "TIPOLOGIA ATTIVITÀ", request[2]);
-        this.addAdminDetailField(body, "INDIRIZZO", request[3]);
-        this.addAdminDetailField(body, "PARTITA IVA", request[4]);
-        this.addAdminDetailField(body, "DESCRIZIONE / DOCUMENTI", request[5]);
-        this.addAdminDecisionButtons(body, true, this.selectedAdminRequest);
-        return this.scroll(body, 22);
+        return scroll(body, 22);
     }
 
     private View adminReportDetailPage() {
@@ -2095,11 +2282,8 @@ extends Activity {
     }
 
     private void resolveAdminDecision(boolean organizerRequest, int index, boolean approved) {
-        if (organizerRequest) {
-            this.pendingAdminRequests[index] = false;
-        } else {
-            this.pendingAdminReports[index] = false;
-        }
+        if (organizerRequest) { return; }
+        this.pendingAdminReports[index] = false;
         Toast.makeText((Context)this, (CharSequence)(approved ? "Operazione approvata" : "Richiesta rifiutata"),
             Toast.LENGTH_SHORT).show();
         this.openApp(organizerRequest ? "admin-requests" : "admin-reports", false);

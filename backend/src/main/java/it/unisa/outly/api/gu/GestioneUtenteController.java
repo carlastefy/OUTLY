@@ -65,6 +65,15 @@ public final class GestioneUtenteController {
         } finally { cancella(dati.password()); }
     }
 
+    @GetMapping("/sessioni/corrente")
+    public GuDto.Sessione identita(HttpServletRequest request) {
+        Long attore = id(request);
+        return runner.esegui(PianoOperazione.perUtente(Tipo.VISUALIZZAZIONE_PROFILO, attore), c -> {
+            DatiGu.Identita identita = facade.identita(c, attore);
+            return new GuDto.Sessione(identita.idUtente(), identita.ruolo());
+        });
+    }
+
     @DeleteMapping("/sessioni/corrente")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void esci(HttpServletRequest request) {
